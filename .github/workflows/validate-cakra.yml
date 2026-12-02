@@ -260,6 +260,55 @@ jobs:
           console.log('OpenAI Quick, Default, and Complex tier validation passed');
           NODE
 
+      - name: Test non-empty OpenAI model catalog and local-save feedback
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const source = fs.readFileSync('index.html', 'utf8');
+
+          const catalogMatch = source.match(/function validateOpenAiModelCatalog\(ids,config\)\{[^\n]*\}/);
+          if (!catalogMatch) throw new Error('validateOpenAiModelCatalog helper not found');
+          const catalogContext = {};
+          vm.runInNewContext(catalogMatch[0] + ';globalThis.validate = validateOpenAiModelCatalog;', catalogContext);
+          const config = { quick: 'gpt-6-luna', default: 'gpt-6.2-sol', complex: 'gpt-6.2-astra' };
+          assert.throws(
+            () => catalogContext.validate([], config),
+            /empty|kosong|no models/i,
+            'an empty /v1/models result must not be accepted as a valid model catalog'
+          );
+          assert.throws(
+            () => catalogContext.validate(['gpt-6.2-sol'], config),
+            /Quick|Complex/,
+            'all configured model tiers must be present in the model catalog'
+          );
+          assert.equal(catalogContext.validate(
+            ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.2-astra'], config
+          ).length, 3, 'a complete catalog must validate all three model tiers');
+
+          const persistStart = source.indexOf('function persist(){');
+          const persistEnd = source.indexOf('\nfunction scheduleSave()', persistStart);
+          if (persistStart < 0 || persistEnd < 0) throw new Error('persist function not found');
+          const persistSource = source.slice(persistStart, persistEnd);
+          const label = { textContent: '', style: {} };
+          const context = {
+            storeSet: () => false,
+            STORAGE_KEY: 'cakra:test',
+            S: {},
+            lastSavedAt: 0,
+            saveWarningShown: false,
+            $: () => label,
+            toast: () => {}
+          };
+          vm.runInNewContext(persistSource + ';globalThis.persist = persist;', context);
+          assert.equal(context.persist(), false, 'failed localStorage writes must report a failed durable save');
+          assert.match(label.textContent, /sementara|memori|gagal|tidak tersimpan/i,
+            'the UI must not claim an automatic durable save when localStorage rejects the write');
+          console.log('OpenAI catalog validation and local-save feedback regression tests passed');
+          NODE
+
       - name: Test mission panel layout regression
         shell: bash
         run: |
