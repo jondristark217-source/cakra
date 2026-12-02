@@ -1342,11 +1342,11 @@ let officeStageObserver=null;
 function officeResize(){if(office.fallback||!office.started||!office.renderer||!office.camera)return;const stage=$('office3dStage'),w=stage.clientWidth,h=stage.clientHeight;if(w<2||h<2)return;office.renderer.setSize(w,h,false);office.camera.aspect=w/h;office.camera.updateProjectionMatrix()}
 function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
 function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
- const stage=$('office3dStage');if(!stage)return;
+ const stage=$('office3dStage'),officeNode=$('office3d'),rect=stage?.getBoundingClientRect?.();const target=rect&&rect.width>2&&rect.height>2?stage:officeNode;if(!target)return;
  $('office2dFallback')?.remove();
  const canvas=$('officeCanvas');if(canvas)canvas.style.display='none';
  const holder=document.createElement('div');holder.id='office2dFallback';holder.className='office2d-fallback';
- holder.style.cssText='position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;padding:clamp(12px,3vw,28px);background:radial-gradient(ellipse at 50% 0%,rgba(35,151,173,.20),transparent 68%),var(--bg2)';
+ holder.style.cssText='position:absolute;inset:0;z-index:0;display:grid;place-items:center;overflow:hidden;padding:clamp(12px,3vw,28px);background:radial-gradient(ellipse at 50% 0%,rgba(35,151,173,.20),transparent 68%),var(--bg2)';
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  svg.setAttribute('viewBox','0 0 1000 620');svg.setAttribute('role','img');svg.setAttribute('aria-label','Kantor Cakra dengan enam agen dalam mode visual alternatif');svg.setAttribute('preserveAspectRatio','xMidYMid meet');svg.style.cssText='display:block;width:100%;height:100%;max-width:1200px;max-height:760px';
  const el=(tag,attrs,parent=svg)=>{const node=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,String(value)));parent.append(node);return node};
@@ -1370,7 +1370,7 @@ function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
   el('rect',{x:x+110,y:y+120,width:108,height:5,rx:2.5,fill:'#31516a'},g);
  });
  el('text',{x:52,y:582,fill:'#8ca6bd','font-size':11,'font-family':'Arial,sans-serif'}).textContent=String(reason||'Mode visual alternatif aktif.').slice(0,120);
- holder.append(svg);stage.append(holder);
+ holder.append(svg);target.append(holder);
  office.fallback=true;office.started=true;office.loading=false;office.raf=0;office.renderer=null;
  $('officeLoading')?.classList.add('hidden');
  const caption=$('office3dCaption');if(caption)caption.textContent='Kantor agen · mode kompatibilitas';
@@ -1402,10 +1402,7 @@ function officeInit(){
  requestAnimationFrame(()=>{
   if(office.started||!office.loading)return;
   const stage=$('office3dStage');
-  if(!stage||stage.clientWidth<2||stage.clientHeight<2){
-   office.loading=false;$('officeLoading').textContent='Menunggu ukuran ruang kerja…';
-   return;
-  }
+  if(!stage){officeFallbackBuild('Ruang visual tidak tersedia. Mode alternatif aktif.');return;}
   if(!officeHasWebGL()){officeFallbackBuild('WebGL tidak tersedia di browser/perangkat ini. Mode visual alternatif aktif.');return}
   officeLoadThree([
    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
@@ -1422,7 +1419,7 @@ function officeBuild(attempt=0){
   const w=stage?.clientWidth||0,h=stage?.clientHeight||0;
   if(w<2||h<2){
    if(attempt<30){office.loading=true;$('officeLoading').textContent='Menunggu ukuran ruang kerja…';requestAnimationFrame(()=>officeBuild(attempt+1));return}
-   office.loading=false;$('officeLoading').textContent='Ruang kerja belum siap. Buka kembali tab Misi untuk mencoba lagi.';$('officeLoading').classList.remove('hidden');return;
+   officeFallbackBuild('Ukuran stage 3D tidak tersedia. Mode visual alternatif aktif.');return;
   }
   office.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   officeAttachContextHandlers(canvas);office.renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));office.renderer.setSize(w,h,false);
