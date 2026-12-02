@@ -60,11 +60,11 @@ async function readLimitedBody(stream, maxBytes) {
 }
 
 function allowedModels(env) {
-  const extra = String(env.NVIDIA_ALLOWED_MODELS || '')
+  const configured = String(env.NVIDIA_ALLOWED_MODELS || '')
     .split(',')
     .map(value => value.trim())
     .filter(Boolean);
-  return new Set([...DEFAULT_MODELS, ...extra]);
+  return new Set(configured.length ? configured : DEFAULT_MODELS);
 }
 
 export default {
