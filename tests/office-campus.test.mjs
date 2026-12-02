@@ -61,3 +61,16 @@ test('preserves the WebGL fallback for devices without a working 3D context', ()
   assert.match(html, /WebGL tidak tersedia di browser\/perangkat ini/);
   assert.match(html, /id='office2dFallback'/);
 });
+
+test('provides an interactive campus mini-map and camera toolbar', () => {
+  assert.match(html, /id="campusMap"/);
+  for (const agent of ['architect', 'builder', 'tester', 'guardian', 'release', 'report']) {
+    assert.match(html, new RegExp('data-office-focus="' + agent + '"'));
+  }
+  for (const action of ['home', 'orbit', 'zoom-in', 'zoom-out', 'focus', 'fullscreen', 'night']) {
+    assert.match(html, new RegExp('data-office-action="' + action + '"'));
+  }
+  assert.match(html, /function officeSetNightMode\(/);
+  assert.match(html, /office\.autoRotate/);
+  assert.match(html, /office\.night/);
+});
