@@ -130,6 +130,134 @@
 .office3d{width:min(1100px,100%);height:clamp(300px,43vh,470px);min-height:270px;flex:none;margin:0 auto 2px;border:1px solid var(--line2);border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,rgba(26,140,170,.19),transparent 62%),var(--bg2);box-shadow:var(--shadow);display:flex;flex-direction:column}.office3d.large{height:clamp(420px,64vh,680px)}.office3d-head{height:48px;flex:none;padding:7px 11px 7px 15px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line)}.office3d-head>div:first-child{display:grid;gap:2px}.office3d-head strong{font:600 12px var(--head)}.office3d-actions{display:flex;gap:5px}.office3d-actions .btn{min-height:32px;padding:0 9px;font-size:10px}.office3d-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:pan-y}.office3d-stage canvas{width:100%;height:100%;display:block;touch-action:none}.office3d-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:11px var(--mono);pointer-events:none}.office3d-info{position:absolute;left:12px;bottom:12px;max-width:min(260px,70%);padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(14px);font-size:11px;box-shadow:var(--shadow)}.office3d-foot{height:27px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:9px;border-top:1px solid var(--line)}.office3d.closed{height:48px}.office3d.closed .office3d-stage,.office3d.closed .office3d-foot{display:none}.office3d.closed .office3d-head{border:0}@media(max-width:720px){.office3d{height:clamp(260px,38vh,390px);min-height:250px}.office3d.large{height:58vh}.office3d-head{padding-left:10px}.office3d-head strong{font-size:11px}.office3d-actions .btn{padding:0 7px;font-size:9px}.office3d-foot{font-size:8px}}
 
 
+
+/* Motion graphics — ambient atmosphere, cinematic light, and tactile feedback */
+@keyframes cakraAmbientDrift{
+  0%{background-position:0% 0%,100% 100%,center}
+  100%{background-position:90% 100%,10% 0%,center}
+}
+@keyframes cakraHeaderFlow{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+@keyframes cakraSweep{
+  0%,65%{transform:translateX(-125%);opacity:0}
+  72%{opacity:1}
+  100%{transform:translateX(125%);opacity:0}
+}
+@keyframes cakraCanvasEnter{
+  from{opacity:0;filter:blur(3px)}
+  to{opacity:1;filter:blur(0)}
+}
+@keyframes cakraLoadingBreathe{
+  0%,100%{opacity:.55}
+  50%{opacity:1}
+}
+@keyframes cakraOrbit{to{transform:rotate(1turn)}}
+@keyframes cakraOrbitGlow{
+  0%,100%{box-shadow:0 0 0 rgba(102,217,160,0)}
+  50%{box-shadow:0 0 28px rgba(102,217,160,.12)}
+}
+@keyframes cakraRise{
+  from{opacity:0;transform:translateY(10px) scale(.99)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes cakraAgentFlow{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+.office3d{
+  background-image:
+    radial-gradient(ellipse at 22% 2%,rgba(102,217,160,.12),transparent 46%),
+    radial-gradient(ellipse at 88% 96%,rgba(26,140,170,.16),transparent 55%),
+    var(--bg2);
+  background-size:140% 140%,125% 125%,auto;
+  background-position:0% 0%,100% 100%,center;
+  animation:cakraAmbientDrift 20s ease-in-out infinite alternate;
+  transition:border-color .35s ease,box-shadow .35s ease;
+}
+.office3d-head{
+  background:linear-gradient(105deg,
+    color-mix(in srgb,var(--panel) 94%,transparent),
+    color-mix(in srgb,var(--accent) 7%,transparent),
+    color-mix(in srgb,var(--panel) 94%,transparent));
+  background-size:220% 100%;
+  animation:cakraHeaderFlow 16s ease-in-out infinite;
+}
+.office3d-stage{
+  background:
+    linear-gradient(rgba(102,217,160,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(102,217,160,.035) 1px,transparent 1px),
+    radial-gradient(ellipse at 50% 36%,rgba(26,140,170,.09),transparent 68%);
+  background-size:32px 32px,32px 32px,100% 100%;
+}
+.office3d-stage::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2;
+  pointer-events:none;
+  background:linear-gradient(105deg,
+    transparent 25%,
+    rgba(102,217,160,.025) 40%,
+    rgba(102,217,160,.09) 50%,
+    rgba(26,140,170,.05) 54%,
+    transparent 72%);
+  transform:translateX(-125%);
+  animation:cakraSweep 13s cubic-bezier(.65,0,.35,1) infinite;
+  mix-blend-mode:screen;
+}
+.office3d-stage canvas{
+  position:relative;
+  z-index:1;
+  animation:cakraCanvasEnter .9s cubic-bezier(.2,.8,.2,1) both;
+}
+.office3d-loading{animation:cakraLoadingBreathe 1.8s ease-in-out infinite}
+.office3d-info,.office-bubbles{z-index:4}
+.mission-orbit{animation:cakraOrbitGlow 4.8s ease-in-out infinite}
+.mission-orbit svg{
+  transform-origin:50% 50%;
+  animation:cakraOrbit 34s linear infinite;
+}
+.mission-card,.mission-compose,.agent-board,.queue-panel,.personal-terminal,.studio-work{
+  animation:cakraRise .58s cubic-bezier(.2,.8,.2,1) both;
+}
+.agent-step{
+  transition:transform .24s ease,border-color .24s ease,background .24s ease,box-shadow .24s ease;
+}
+.agent-step[data-status="run"]{
+  background:linear-gradient(105deg,rgba(102,217,160,.09),var(--bg2) 58%,rgba(26,140,170,.07));
+  background-size:220% 100%;
+  animation:cakraAgentFlow 3.8s ease-in-out infinite;
+}
+.btn,.icon-btn,.nav-btn,.empire-chip{
+  transition:transform .18s ease,border-color .18s ease,background-color .18s ease,box-shadow .18s ease;
+}
+.btn:not(:disabled):active,.icon-btn:not(:disabled):active,.nav-btn:active,.empire-chip:active{
+  transform:scale(.97);
+}
+@media(hover:hover){
+  .agent-step:hover{
+    transform:translateY(-2px);
+    border-color:var(--line2);
+    box-shadow:0 8px 22px rgba(0,0,0,.12);
+  }
+  .btn:not(:disabled):hover,.icon-btn:not(:disabled):hover,.empire-chip:hover{
+    transform:translateY(-1px);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .office3d,.office3d-head,.office3d-stage::after,.office3d-stage canvas,
+  .office3d-loading,.mission-orbit,.mission-orbit svg,.mission-card,
+  .mission-compose,.agent-board,.queue-panel,.personal-terminal,.studio-work,
+  .agent-step[data-status="run"]{
+    animation:none!important;
+  }
+  .office3d-stage::after{display:none}
+  .agent-step,.btn,.icon-btn,.nav-btn,.empire-chip{transition:none!important}
+}
+
+
 /* Tahap 6 — memori pribadi, skill, dan terminal simulasi */
 .personal-terminal{width:min(1100px,100%);margin:0 auto 18px;border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:var(--panel);box-shadow:var(--shadow)}
 .terminal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-bottom:1px solid var(--line)}
