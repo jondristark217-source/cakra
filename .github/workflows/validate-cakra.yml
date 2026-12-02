@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Test NVIDIA Worker proxy security and limits
+        run: node --test tests/nvidia-worker.test.mjs
+
       - name: Check for removed Claude integration and leaked API keys
         shell: bash
         run: |
@@ -101,6 +104,12 @@ jobs:
           fs.writeFileSync('/tmp/cakra-openai-worker.mjs', lines.join('\n'));
           NODE
           node --check /tmp/cakra-openai-worker.mjs
+
+      - name: Verify standalone OpenAI Worker matches the UI template
+        run: cmp /tmp/cakra-openai-worker.mjs openai-worker.mjs
+
+      - name: Test standalone OpenAI Worker security and limits
+        run: node --test tests/openai-worker.test.mjs
 
       - name: Test OpenAI Worker proxy security and limits
         shell: bash
