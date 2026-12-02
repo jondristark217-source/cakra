@@ -169,5 +169,20 @@ jobs:
           console.log('OpenAI Quick, Default, and Complex tier validation passed');
           NODE
 
+      - name: Test mission panel layout regression
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const rules = [...html.matchAll(/\.mission-panel\s*\{([^}]*)\}/g)];
+          const rule = rules.at(-1)?.[1] || '';
+          assert.match(rule, /position\s*:\s*absolute\s*;/);
+          assert.match(rule, /inset\s*:\s*0\s*;/);
+          assert.doesNotMatch(rule, /position\s*:\s*relative\s*;/);
+          console.log('Mission panel layout regression check passed');
+          NODE
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
