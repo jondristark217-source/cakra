@@ -1,0 +1,18 @@
+name = "cakra-openai-proxy"
+main = "openai-worker.mjs"
+compatibility_date = "2026-12-03"
+
+# Keep this allowlist aligned with the model IDs configured in Cakra.
+[vars]
+OPENAI_ALLOWED_MODELS = "gpt-6-luna,gpt-6.1-terra,gpt-6.2-sol,gpt-6.2-astra"
+
+# Replace namespace_id with a unique Rate Limiting namespace from your Cloudflare account.
+# Store the API key as a Worker Secret; never add it to this file or the repository:
+#   npx wrangler secret put OPENAI_API_KEY
+[[ratelimits]]
+name = "CAKRA_RATE_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 60
+period = 60
