@@ -920,15 +920,15 @@ async function nimSample(prompt,options={}){
 }
 function nimSettingsMarkup(){const proxy=nimConfig.proxy||defaultNimProxy();return `<p class="nim-intro">Kunci NVIDIA NIM tidak lagi diminta atau disimpan di browser. Simpan <code>NVIDIA_API_KEY</code> sebagai Worker Secret di Cloudflare; browser hanya menyimpan URL proxy dan pilihan model.</p>
  <div class="nim-form-grid">
-  <label class="nim-field nim-wide"><span>URL Cloudflare Worker NVIDIA NIM</span><input id="nimProxyInput" class="field" type="url" autocomplete="url" placeholder="https://cakra-nim-proxy.example.workers.dev" value="\${esc(proxy)}"></label>
-  <label class="nim-field"><span>Model Quick</span><input id="nimQuickInput" class="field" list="nimModelSuggestions" value="\${esc(nimConfig.quick)}"></label>
-  <label class="nim-field"><span>Model Default</span><input id="nimDefaultInput" class="field" list="nimModelSuggestions" value="\${esc(nimConfig.default)}"></label>
-  <label class="nim-field nim-wide"><span>Model Complex</span><input id="nimComplexInput" class="field" list="nimModelSuggestions" value="\${esc(nimConfig.complex)}"></label>
+  <label class="nim-field nim-wide"><span>URL Cloudflare Worker NVIDIA NIM</span><input id="nimProxyInput" class="field" type="url" autocomplete="url" placeholder="https://cakra-nim-proxy.example.workers.dev" value="${esc(proxy)}"></label>
+  <label class="nim-field"><span>Model Quick</span><input id="nimQuickInput" class="field" list="nimModelSuggestions" value="${esc(nimConfig.quick)}"></label>
+  <label class="nim-field"><span>Model Default</span><input id="nimDefaultInput" class="field" list="nimModelSuggestions" value="${esc(nimConfig.default)}"></label>
+  <label class="nim-field nim-wide"><span>Model Complex</span><input id="nimComplexInput" class="field" list="nimModelSuggestions" value="${esc(nimConfig.complex)}"></label>
   <datalist id="nimModelSuggestions"><option value="meta/llama-3.3-70b-instruct"><option value="moonshotai/kimi-k2.6"><option value="deepseek-ai/deepseek-v4-pro"></datalist>
  </div>
- <div class="nim-checks"><label><input id="nimActiveInput" type="checkbox" \${nimConfig.active?'checked':''}> Aktifkan NVIDIA NIM</label><label><input id="nimFallbackInput" type="checkbox" \${nimConfig.fallback?'checked':''}> Gunakan NVIDIA NIM sebagai cadangan jika ChatGPT gagal</label></div>
+ <div class="nim-checks"><label><input id="nimActiveInput" type="checkbox" ${nimConfig.active?'checked':''}> Aktifkan NVIDIA NIM</label><label><input id="nimFallbackInput" type="checkbox" ${nimConfig.fallback?'checked':''}> Gunakan NVIDIA NIM sebagai cadangan jika ChatGPT gagal</label></div>
  <div class="nim-actions"><button class="btn btn-primary" id="nimTestSaveBtn" type="button">Tes &amp; Simpan</button><button class="btn" id="nimClearBtn" type="button">Hapus konfigurasi</button></div>
- <div class="nim-log" id="nimTestLog" aria-live="polite">\${nimConfig.active&&nimConfig.proxy?'Proxy tersimpan. Jalankan tes koneksi dan tool calling.':'Worker belum dikonfigurasi.'}</div>
+ <div class="nim-log" id="nimTestLog" aria-live="polite">${nimConfig.active&&nimConfig.proxy?'Proxy tersimpan. Jalankan tes koneksi dan tool calling.':'Worker belum dikonfigurasi.'}</div>
  <details class="nim-guide"><summary>Pasang Cloudflare Worker NVIDIA NIM yang aman</summary><ol>
   <li>Buat Worker baru, lalu tempel source di bawah atau gunakan <code>nvidia-worker.mjs</code> dari repository Cakra.</li>
   <li>Tambahkan Worker Secret bernama <code>NVIDIA_API_KEY</code>. Jangan masukkan kunci ke HTML, GitHub, atau browser.</li>
