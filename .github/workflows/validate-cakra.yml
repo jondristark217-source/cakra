@@ -1,3 +1,4 @@
+# CI replay for the current Cakra hardening candidate; source matches audit/cakra-hardening-current.
 name: Validate Cakra
 
 on:
