@@ -436,7 +436,7 @@ const memStore=new Map();
 const sessionMemStore=new Map();
 function storeGet(key){try{const v=localStorage.getItem(key);return v===null?memStore.get(key)??null:v}catch(e){return memStore.get(key)??null}}
 function storeSet(key,value){const s=String(value);memStore.set(key,s);try{localStorage.setItem(key,s);return true}catch(e){return false}}
-function storeProviderConfig(key,value,label){const durable=storeSet(key,JSON.stringify(value));if(!durable){toast(label+' hanya tersedia selama halaman ini terbuka karena browser menolak penyimpanan permanen.','error');return false}return true}
+function storeProviderConfig(key,value,label){const durable=storeSet(key,JSON.stringify(value));if(!durable){toast(label+' tersimpan sementara di memori dan hanya tersedia selama halaman ini terbuka karena browser menolak penyimpanan permanen.','error');return false}return true}
 function storeRemove(key){memStore.delete(key);try{localStorage.removeItem(key)}catch(e){}}
 function sessionGet(key){try{const value=sessionStorage.getItem(key);return value===null?sessionMemStore.get(key)??null:value}catch(e){return sessionMemStore.get(key)??null}}
 function sessionSet(key,value){const text=String(value);sessionMemStore.set(key,text);try{sessionStorage.setItem(key,text);return true}catch(e){return false}}
