@@ -111,7 +111,7 @@ jobs:
 
           const source = fs.readFileSync('index.html', 'utf8');
           const start = source.indexOf('function normalizeState(raw){');
-          const end = source.indexOf('\nlet S;', start);
+          const end = source.indexOf(String.fromCharCode(10) + 'let S;', start);
           if (start < 0 || end < 0) throw new Error('normalizeState function not found');
           const functionSource = source.slice(start, end);
           const context = {
@@ -139,7 +139,7 @@ jobs:
           assert.equal(safe.cur, 'demo', 'unsafe project IDs must not become the active project');
           assert.ok(safe.projects.demo, 'unsafe project IDs should be discarded safely');
 
-          assert.match(source, /if\(cmd===['"]mv['"]&&from\.scope===to\.scope&&from\.path===to\.path\)/,
+          assert.ok(source.includes("if(cmd==='mv'&&from.scope===to.scope&&from.path===to.path)"),
             'mv-to-self guard should exist so moving a file onto itself cannot delete it');
           console.log('Backup recovery and terminal move regression checks passed');
           NODE
