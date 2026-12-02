@@ -239,3 +239,16 @@ test('3D office fallback is cleaned up when the scene is disposed', async () => 
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /office\.fallback=false;\$\('office2dFallback'\)\?\.remove\(\)/);
 });
+
+test('NIM settings template interpolates saved values and checkbox state', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const start = html.indexOf('function nimSettingsMarkup()');
+  const end = html.indexOf('function bindNimSettings(sheet)', start);
+  assert.ok(start >= 0 && end > start);
+  const template = html.slice(start, end);
+  assert.match(template, /value="\$\{esc\(proxy\)\}"/);
+  assert.match(template, /value="\$\{esc\(nimConfig\.quick\)\}"/);
+  assert.match(template, /\$\{nimConfig\.active\?'checked':''\}/);
+  assert.doesNotMatch(template, /\\\$\{/);
+});
