@@ -3,23 +3,31 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const css = html.match(/<style>([\\s\\S]*?)<\\/style>/)?.[1] ?? '';
+const styleStart = html.indexOf('<style>');
+const styleEnd = html.indexOf('</style>', styleStart);
+const css = styleStart >= 0 && styleEnd > styleStart
+  ? html.slice(styleStart + 7, styleEnd)
+  : '';
 
 test('3D office includes atmospheric motion and a restrained light sweep', () => {
-  assert.match(css, /@keyframes\\s+cakraAmbientDrift/);
-  assert.match(css, /@keyframes\\s+cakraSweep/);
-  assert.match(css, /\\.office3d-stage::after\\{[^}]*animation:cakraSweep/);
+  assert.ok(css.includes('@keyframes cakraAmbientDrift{'));
+  assert.ok(css.includes('@keyframes cakraSweep{'));
+  assert.ok(css.includes('.office3d-stage::after{'));
+  assert.ok(css.includes('animation:cakraSweep'));
 });
 
 test('brand orbit and agent cards expose deliberate motion feedback', () => {
-  assert.match(css, /@keyframes\\s+cakraOrbit/);
+  assert.ok(css.includes('@keyframes cakraOrbit{'));
   assert.ok(css.includes('.mission-orbit svg{'));
   assert.ok(css.includes('animation:cakraOrbit'));
   assert.ok(css.includes('.agent-step{transition:'));
   assert.ok(css.includes('.agent-step:hover{'));
 });
 
-test('motion graphics preserve the reduced-motion preference', () => {
-  assert.match(css, /@media\\s*\\(prefers-reduced-motion\\s*:\\s*reduce\\)[\\s\\S]*?animation-duration:\\.01ms!important/);
-  assert.match(css, /@media\\s*\\(prefers-reduced-motion\\s*:\\s*reduce\\)[\\s\\S]*?transition-duration:\\.01ms!important/);
+test('motion graphics honor the reduced-motion preference', () => {
+  const marker = '@media(prefers-reduced-motion:reduce){';
+  const reducedMotion = css.slice(css.lastIndexOf(marker));
+  assert.ok(reducedMotion.includes('office3d-stage::after'));
+  assert.ok(reducedMotion.includes('animation:none!important'));
+  assert.ok(reducedMotion.includes('transition:none!important'));
 });
