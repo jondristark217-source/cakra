@@ -38,7 +38,7 @@ test.beforeEach(() => {
   globalThis.fetch = async (url, init = {}) => {
     upstreamCalls.push({ url: String(url), init });
     if (String(url).endsWith('/v1/models')) {
-      return new Response(JSON.stringify({ data: [{ id: MODEL }, { id: 'not-allowed-model' }] }), {
+      return new Response(JSON.stringify({ data: [{ id: MODEL }, { id: 'meta/safe-model' }, { id: 'not-allowed-model' }] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -259,4 +259,25 @@ test('3D office fallback renders on the office container when the stage has zero
   assert.match(html, /const target=rect&&rect\.width>2&&rect\.height>2\?stage:officeNode/);
   assert.match(html, /target\.append\(holder\)/);
   assert.match(html, /Ukuran stage 3D tidak tersedia\. Mode visual alternatif aktif\./);
+});
+
+test('uses NVIDIA_ALLOWED_MODELS as an exclusive model allowlist', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv({
+    NVIDIA_ALLOWED_MODELS: 'meta/safe-model',
+  }));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data.data.map(item => item.id), ['meta/safe-model']);
+});
+
+test('rejects a default model when an exclusive allowlist replaces it', async () => {
+  const response = await worker.fetch(request('/v1/chat/completions', {
+    method: 'POST',
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [{ role: 'user', content: 'test' }],
+    }),
+  }), makeEnv({ NVIDIA_ALLOWED_MODELS: 'meta/safe-model' }));
+  assert.equal(response.status, 400);
+  assert.equal(upstreamCalls.length, 0);
 });
