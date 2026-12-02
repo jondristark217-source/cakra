@@ -8,26 +8,31 @@ const styleEnd = html.indexOf('</style>', styleStart);
 const css = styleStart >= 0 && styleEnd > styleStart
   ? html.slice(styleStart + 7, styleEnd)
   : '';
+const motionStart = css.indexOf('/* Motion graphics');
+const motionCss = css.slice(motionStart);
+const compactMotionCss = motionCss.replaceAll('\n', '').replaceAll(' ', '').replaceAll('\t', '');
 
 test('3D office includes atmospheric motion and a restrained light sweep', () => {
-  assert.ok(css.includes('@keyframes cakraAmbientDrift{'));
-  assert.ok(css.includes('@keyframes cakraSweep{'));
-  assert.ok(css.includes('.office3d-stage::after{'));
-  assert.ok(css.includes('animation:cakraSweep'));
+  assert.ok(compactMotionCss.includes('@keyframescakraAmbientDrift{'));
+  assert.ok(compactMotionCss.includes('@keyframescakraSweep{'));
+  assert.ok(compactMotionCss.includes('.office3d-stage::after{'));
+  assert.ok(compactMotionCss.includes('animation:cakraSweep'));
 });
 
 test('brand orbit and agent cards expose deliberate motion feedback', () => {
-  assert.ok(css.includes('@keyframes cakraOrbit{'));
-  assert.ok(css.includes('.mission-orbit svg{'));
-  assert.ok(css.includes('animation:cakraOrbit'));
-  assert.ok(css.includes('.agent-step{transition:'));
-  assert.ok(css.includes('.agent-step:hover{'));
+  assert.ok(compactMotionCss.includes('@keyframescakraOrbit{'));
+  assert.ok(compactMotionCss.includes('.mission-orbitsvg{'));
+  assert.ok(compactMotionCss.includes('animation:cakraOrbit'));
+  assert.ok(compactMotionCss.includes('.agent-step{transition:'));
+  assert.ok(compactMotionCss.includes('.agent-step:hover{'));
 });
 
 test('motion graphics honor the reduced-motion preference', () => {
   const marker = '@media(prefers-reduced-motion:reduce){';
-  const reducedMotion = css.slice(css.lastIndexOf(marker));
-  assert.ok(reducedMotion.includes('office3d-stage::after'));
+  const reducedStart = compactMotionCss.indexOf(marker);
+  assert.ok(reducedStart >= 0);
+  const reducedMotion = compactMotionCss.slice(reducedStart);
+  assert.ok(reducedMotion.includes('.office3d-stage::after'));
   assert.ok(reducedMotion.includes('animation:none!important'));
   assert.ok(reducedMotion.includes('transition:none!important'));
 });
