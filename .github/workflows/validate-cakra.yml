@@ -1,0 +1,82 @@
+name: Validate Cakra
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["fix/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check for removed Claude integration and leaked API keys
+        shell: bash
+        run: |
+          if grep -Eiq 'claude|anthropic' index.html; then
+            echo "Legacy Claude/Anthropic references remain in index.html"
+            grep -Ein 'claude|anthropic' index.html || true
+            exit 1
+          fi
+          if grep -Eo 'sk-[A-Za-z0-9_-]{24,}' index.html; then
+            echo "Possible OpenAI secret embedded in the client bundle"
+            exit 1
+          fi
+
+      - name: Extract inline scripts and validate JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_script = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      if "src" not in attrs and attrs.get("type", "text/javascript") in ("text/javascript", "application/javascript", "module"):
+                          self.in_script = True
+                          self.current = []
+
+              def handle_data(self, data):
+                  if self.in_script:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.in_script:
+                      self.scripts.append("".join(self.current))
+                      self.current = []
+                      self.in_script = False
+
+          parser = ScriptExtractor()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline JavaScript found in index.html")
+          for index, script in enumerate(parser.scripts, 1):
+              Path(f"/tmp/cakra-inline-{index}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(parser.scripts)} inline JavaScript block(s)")
+          PY
+          for script in /tmp/cakra-inline-*.js; do
+            echo "Checking $script"
+            node --check "$script"
+          done
+
+      - name: Check whitespace errors
+        run: git diff --check
