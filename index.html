@@ -160,7 +160,7 @@ html,body{letter-spacing:-.24px}input,textarea,select{font-size:17px;letter-spac
 .app{position:relative;isolation:isolate;background:var(--ios-canvas);--sans:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text',Inter,sans-serif}
 .topbar{position:absolute;top:calc(var(--safe-t) + 8px);left:12px;right:12px;min-height:48px;padding:6px 8px;gap:9px;border:1px solid var(--ios-separator);border-radius:18px;background:color-mix(in srgb,var(--ios-card) 74%,transparent);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%);box-shadow:0 8px 30px rgba(0,0,0,.10);z-index:25}
 .brand{min-width:34px}.brand-name{font:700 16px var(--head);letter-spacing:-.8px}.brand-mark{width:29px;height:29px}.project-tools{gap:5px}.project-select{height:36px;max-width:155px;min-width:90px;border-radius:11px;border-color:transparent;background:color-mix(in srgb,var(--ios-canvas) 78%,transparent);font-size:12px}.project-name{height:36px;max-width:210px;color:var(--ios-label);font-size:12px}.top-actions{margin-left:auto}.top-actions>.btn,.top-actions>.mobile-action{display:none!important}.top-actions>.menu-toggle{display:grid!important;width:40px;height:40px;border-radius:13px;border-color:transparent;background:color-mix(in srgb,var(--ios-canvas) 76%,transparent);color:var(--ios-label)}
-.workspace{width:100%;max-width:none;margin:0;padding:0;min-height:0}.mission-panel{position:relative;overflow:hidden!important;padding:0!important;gap:0!important;background:var(--ios-canvas)}.mission-card{display:none!important}.mission-workbench{display:none!important}
+.workspace{width:100%;max-width:none;margin:0;padding:0;min-height:0}.mission-panel{position:absolute;inset:0;overflow:hidden!important;padding:0!important;gap:0!important;background:var(--ios-canvas)}.mission-card{display:none!important}.mission-workbench{display:none!important}
 .office3d{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at 50% 20%,rgba(26,140,170,.17),transparent 58%),var(--ios-canvas)}.office3d.large{height:100%}.office3d-head{position:absolute;z-index:7;top:calc(var(--safe-t) + 67px);left:12px;right:12px;height:38px;padding:0;border:0;pointer-events:none}.office3d-head>div:first-child{display:none}.office3d-actions{pointer-events:auto;margin-left:auto}.office3d-actions .btn{min-height:36px;padding:0 12px;border:1px solid var(--ios-separator);border-radius:12px;background:color-mix(in srgb,var(--ios-card) 78%,transparent);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);color:var(--ios-label);font-size:10px}.office3d-stage{position:absolute;inset:0;touch-action:none}.office3d-stage canvas{touch-action:none}.office3d-foot{display:none}.office3d.closed{height:100%;min-height:0}.office3d.closed .office3d-stage{display:none}.office3d.closed:after{content:'Kantor 3D ditutup';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:var(--ios-secondary);font-size:13px}
 .office3d-info{display:none!important}.office-bubbles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}.ofb{position:absolute;max-width:174px;min-width:75px;padding:7px 10px;border:.5px solid color-mix(in srgb,var(--ios-separator) 90%,transparent);border-radius:14px;background:color-mix(in srgb,var(--ios-card) 90%,transparent);color:var(--ios-label);font:500 10px/1.35 var(--sans);letter-spacing:-.1px;box-shadow:0 5px 20px rgba(0,0,0,.12);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);transform:translate(-50%,-100%);white-space:normal;text-align:center}.ofb:after{content:'';position:absolute;left:50%;bottom:-5px;width:9px;height:9px;background:inherit;border-right:.5px solid var(--ios-separator);border-bottom:.5px solid var(--ios-separator);transform:translateX(-50%) rotate(45deg)}.ofb.real{border-color:color-mix(in srgb,var(--ios-accent) 28%,var(--ios-separator))}.ofb.banter{opacity:.88;font-style:italic}.ofb strong{display:block;margin-bottom:2px;font-size:9px;color:var(--ios-accent)}
 .mission-overlay{position:absolute;z-index:20;left:50%;bottom:calc(72px + var(--safe-b) + 8px);transform:translateX(-50%);width:min(780px,calc(100% - 18px));display:grid;gap:7px;pointer-events:none}.mission-overlay>*{pointer-events:auto}.mission-user-bubble{justify-self:end;max-width:min(86%,560px);display:flex;align-items:flex-start;gap:8px;padding:9px 12px;border:.5px solid var(--ios-separator);border-radius:17px 17px 5px 17px;background:color-mix(in srgb,var(--ios-card) 86%,transparent);color:var(--ios-label);font-size:11px;line-height:1.45;box-shadow:0 5px 18px rgba(0,0,0,.09);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%)}.mission-user-bubble[hidden]{display:none}.bubble-who{flex:none;color:var(--ios-accent);font-weight:700}.mission-user-bubble #missionUserText{overflow-wrap:anywhere}
@@ -436,6 +436,7 @@ const memStore=new Map();
 const sessionMemStore=new Map();
 function storeGet(key){try{const v=localStorage.getItem(key);return v===null?memStore.get(key)??null:v}catch(e){return memStore.get(key)??null}}
 function storeSet(key,value){const s=String(value);memStore.set(key,s);try{localStorage.setItem(key,s);return true}catch(e){return false}}
+function storeProviderConfig(key,value,label){const durable=storeSet(key,JSON.stringify(value));if(!durable){toast(label+' tersimpan sementara di memori dan hanya tersedia selama halaman ini terbuka karena browser menolak penyimpanan permanen.','error');return false}return true}
 function storeRemove(key){memStore.delete(key);try{localStorage.removeItem(key)}catch(e){}}
 function sessionGet(key){try{const value=sessionStorage.getItem(key);return value===null?sessionMemStore.get(key)??null:value}catch(e){return sessionMemStore.get(key)??null}}
 function sessionSet(key,value){const text=String(value);sessionMemStore.set(key,text);try{sessionStorage.setItem(key,text);return true}catch(e){return false}}
@@ -465,7 +466,7 @@ function normalizeCakraData(){S.cakraProfile={...CAKRA_PROFILE_DEFAULT,...(S.cak
 const PERSONAL_AGENTS=[{key:'architect',name:'Bima',role:'Arsitek'},{key:'builder',name:'Laras',role:'Pembangun'},{key:'tester',name:'Raka',role:'Penguji'},{key:'guardian',name:'Danu',role:'Penjaga'},{key:'release',name:'Sekar',role:'Perilis'},{key:'report',name:'Nadi',role:'Laporan'}];
 const PERSONALITY={architect:'Tenang, visioner, runut; kelemahan: terlalu lama merencanakan.',builder:'Cekatan, ceria, praktis; kadang terburu-buru.',tester:'Skeptis tapi adil, teliti, dan sulit puas.',guardian:'Waspada, tegas, protektif, irit bicara; kadang curiga berlebihan.',release:'Rapi, tepat waktu, hangat, dan cerewet soal hal kecil.',report:'Jujur, ringkas, angka dulu, dan kurang basa-basi.'};
 S.amem=S.amem&&typeof S.amem==='object'?S.amem:{};PERSONAL_AGENTS.forEach(a=>{S.amem[a.key]=Array.isArray(S.amem[a.key])?S.amem[a.key].filter(x=>typeof x==='string').map(x=>x.slice(0,160)).slice(-12):[]});
-let activeFile='index.html',saveTimer=0,projectDirty=false,lastSavedAt=Date.now(),previewErrors=0,previewLogs=0,previewUpdated=false,confirmDeleteAt=0,undoStack=[];
+let activeFile='index.html',saveTimer=0,saveWarningShown=false,projectDirty=false,lastSavedAt=Date.now(),previewErrors=0,previewLogs=0,previewUpdated=false,confirmDeleteAt=0,undoStack=[];
 let nimConfig={key:'',proxy:'',quick:'meta/llama-3.3-70b-instruct',default:'moonshotai/kimi-k2.6',complex:'moonshotai/kimi-k2.6',active:false,fallback:true};
 try{const n=JSON.parse(storeGet(NIM_KEY)||'null');if(n&&typeof n==='object')nimConfig={...nimConfig,...n,key:String(n.key||'')}}catch(e){}
 nimConfig.proxy=String(nimConfig.proxy||storeGet(GW_KEY)||'');if(!nimConfig.key)nimConfig.key=String(storeGet('cakra_gt')||'');try{if(nimConfig.proxy&&location.hostname.endsWith('.github.io')&&new URL(nimConfig.proxy).origin===location.origin){nimConfig.proxy='';storeRemove(GW_KEY);storeSet(NIM_KEY,JSON.stringify(nimConfig))}}catch(e){}
@@ -474,7 +475,27 @@ let openAiConfig={proxy:'',quick:'gpt-6-luna',default:'gpt-6.2-sol',complex:'gpt
 try{const o=JSON.parse(storeGet(OPENAI_KEY)||'null');if(o&&typeof o==='object')openAiConfig={...openAiConfig,...o}}catch(e){}
 openAiConfig.proxy=String(openAiConfig.proxy||'').trim().replace(/\/+$/,'');openAiConfig.quick=String(openAiConfig.quick||'gpt-6-luna');openAiConfig.default=String(openAiConfig.default||'gpt-6.2-sol');openAiConfig.complex=String(openAiConfig.complex||'gpt-6.2-astra');openAiConfig.active=!!openAiConfig.active&&!!openAiConfig.proxy;
 const current=()=>S.projects[S.cur];
-function persist(){try{storeSet(STORAGE_KEY,JSON.stringify(S));lastSavedAt=Date.now();$('saveLabel').textContent='Tersimpan otomatis';$('saveLabel').style.color='';}catch(e){toast('Penyimpanan lokal tidak tersedia; perubahan tersimpan sementara di memori.','error')}}
+function persist(){
+ try{
+  const durable=storeSet(STORAGE_KEY,JSON.stringify(S));
+  if(!durable){
+   $('saveLabel').textContent='Tersimpan sementara';
+   $('saveLabel').style.color='var(--warning)';
+   if(!saveWarningShown){toast('Penyimpanan permanen diblokir browser. Perubahan hanya tersedia selama halaman ini terbuka; ekspor backup untuk menghindari kehilangan data.','error');saveWarningShown=true}
+   return false;
+  }
+  saveWarningShown=false;
+  lastSavedAt=Date.now();
+  $('saveLabel').textContent='Tersimpan otomatis';
+  $('saveLabel').style.color='';
+  return true;
+ }catch(e){
+  $('saveLabel').textContent='Tidak tersimpan';
+  $('saveLabel').style.color='var(--danger)';
+  if(!saveWarningShown){toast('Penyimpanan lokal gagal: '+String(e?.message||e).slice(0,120),'error');saveWarningShown=true}
+  return false;
+ }
+}
 function scheduleSave(){ $('saveLabel').textContent='Menyimpan…';$('saveLabel').style.color='var(--warning)';clearTimeout(saveTimer);saveTimer=setTimeout(persist,220)}
 function toast(message,type=''){const node=document.createElement('div');node.className='toast '+type;node.textContent=message;$('toastStack').append(node);setTimeout(()=>node.remove(),3700)}
 function friendlyError(error,context='Proses') {
@@ -687,34 +708,123 @@ export default{async fetch(req){
   }catch(e){return out('Upstream error: '+e.message,502)}
 }};`;
 const OPENAI_WORKER_SOURCE = [
-  'const ALLOWED_ORIGINS = new Set(["https://jondristark217-source.github.io"]);',
-  'const ALLOWED_PATHS = new Set(["/v1/models", "/v1/responses"]);',
-  'export default {',
-  '  async fetch(request, env) {',
-  '    const origin = request.headers.get("Origin") || "";',
-  '    const cors = new Headers({ "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" });',
-  '    if (!ALLOWED_ORIGINS.has(origin)) return new Response("Origin not allowed", { status: 403 });',
-  '    cors.set("Access-Control-Allow-Origin", origin);',
-  '    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });',
-  '    const url = new URL(request.url);',
-  '    if (!ALLOWED_PATHS.has(url.pathname)) return new Response("Not found", { status: 404, headers: cors });',
-  '    const method = url.pathname === "/v1/models" ? "GET" : "POST";',
-  '    if (request.method !== method) return new Response("Method not allowed", { status: 405, headers: cors });',
-  '    if (!env.OPENAI_API_KEY) return new Response("Missing OPENAI_API_KEY Worker secret", { status: 503, headers: cors });',
-  '    const headers = new Headers({ Authorization: "Bearer " + env.OPENAI_API_KEY });',
-  '    if (method === "POST") headers.set("Content-Type", "application/json");',
-  '    try {',
-  '      const upstream = await fetch("https://api.openai.com" + url.pathname + url.search, { method, headers, body: method === "POST" ? request.body : undefined });',
-  '      const responseHeaders = new Headers(upstream.headers);',
-  '      cors.forEach((value, key) => responseHeaders.set(key, value));',
-  '      responseHeaders.delete("set-cookie");',
-  '      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });',
-  '    } catch (error) { return new Response("OpenAI upstream unavailable", { status: 502, headers: cors }); }',
-  '  }',
-  '};'
+  "const ALLOWED_ORIGINS = new Set([\"https://jondristark217-source.github.io\"]);",
+  "const ALLOWED_PATHS = new Set([\"/v1/models\", \"/v1/responses\"]);",
+  "const DEFAULT_MODELS = [\"gpt-6-luna\", \"gpt-6.1-terra\", \"gpt-6.2-sol\", \"gpt-6.2-astra\"];",
+  "const MAX_BODY_BYTES = 1_048_576;",
+  "const MAX_OUTPUT_TOKENS = 16_384;",
+  "",
+  "async function readLimitedBody(stream, maxBytes) {",
+  "  if (!stream) return \"\";",
+  "  const reader = stream.getReader();",
+  "  const chunks = [];",
+  "  let size = 0;",
+  "  try {",
+  "    while (true) {",
+  "      const { done, value } = await reader.read();",
+  "      if (done) break;",
+  "      size += value.byteLength;",
+  "      if (size > maxBytes) {",
+  "        try { await reader.cancel(); } catch {}",
+  "        return null;",
+  "      }",
+  "      chunks.push(value);",
+  "    }",
+  "  } finally {",
+  "    reader.releaseLock();",
+  "  }",
+  "  const bytes = new Uint8Array(size);",
+  "  let offset = 0;",
+  "  for (const chunk of chunks) {",
+  "    bytes.set(chunk, offset);",
+  "    offset += chunk.byteLength;",
+  "  }",
+  "  return new TextDecoder().decode(bytes);",
+  "}",
+  "",
+  "export default {",
+  "  async fetch(request, env) {",
+  "    const origin = request.headers.get(\"Origin\") || \"\";",
+  "    if (!ALLOWED_ORIGINS.has(origin)) return new Response(\"Origin not allowed\", { status: 403 });",
+  "",
+  "    const cors = new Headers({",
+  "      \"Access-Control-Allow-Origin\": origin,",
+  "      \"Access-Control-Allow-Methods\": \"GET, POST, OPTIONS\",",
+  "      \"Access-Control-Allow-Headers\": \"Content-Type\",",
+  "      \"Access-Control-Max-Age\": \"86400\",",
+  "      \"Vary\": \"Origin\"",
+  "    });",
+  "",
+  "    if (request.method === \"OPTIONS\") return new Response(null, { status: 204, headers: cors });",
+  "",
+  "    const url = new URL(request.url);",
+  "    if (!ALLOWED_PATHS.has(url.pathname)) return new Response(\"Not found\", { status: 404, headers: cors });",
+  "    const method = url.pathname === \"/v1/models\" ? \"GET\" : \"POST\";",
+  "    if (request.method !== method) return new Response(\"Method not allowed\", { status: 405, headers: cors });",
+  "",
+  "    if (!env.OPENAI_API_KEY) return new Response(\"Missing OPENAI_API_KEY Worker secret\", { status: 503, headers: cors });",
+  "    if (!env.CAKRA_RATE_LIMITER || typeof env.CAKRA_RATE_LIMITER.limit !== \"function\") {",
+  "      return new Response(\"Missing CAKRA_RATE_LIMITER binding\", { status: 503, headers: cors });",
+  "    }",
+  "",
+  "    const clientKey = request.headers.get(\"CF-Connecting-IP\") || \"unknown-client\";",
+  "    let rate;",
+  "    try {",
+  "      rate = await env.CAKRA_RATE_LIMITER.limit({ key: clientKey });",
+  "    } catch {",
+  "      return new Response(\"Rate limiter unavailable\", { status: 503, headers: cors });",
+  "    }",
+  "    if (!rate.success) return new Response(\"Rate limit exceeded\", { status: 429, headers: cors });",
+  "",
+  "    const headers = new Headers({ Authorization: \"Bearer \" + env.OPENAI_API_KEY });",
+  "    let body;",
+  "    if (method === \"POST\") {",
+  "      const raw = await readLimitedBody(request.body, MAX_BODY_BYTES);",
+  "      if (raw === null) return new Response(\"Request body too large (max 1 MiB)\", { status: 413, headers: cors });",
+  "      let payload;",
+  "      try { payload = JSON.parse(raw); } catch {",
+  "        return new Response(\"Invalid JSON body\", { status: 400, headers: cors });",
+  "      }",
+  "      if (!payload || typeof payload !== \"object\" || Array.isArray(payload) || typeof payload.model !== \"string\") {",
+  "        return new Response(\"A JSON object with a model is required\", { status: 400, headers: cors });",
+  "      }",
+  "",
+  "      const extraModels = String(env.OPENAI_ALLOWED_MODELS || \"\").split(\",\").map(x => x.trim()).filter(Boolean);",
+  "      const allowedModels = new Set([...DEFAULT_MODELS, ...extraModels]);",
+  "      if (!allowedModels.has(payload.model)) return new Response(\"Model is not allowlisted\", { status: 400, headers: cors });",
+  "",
+  "      const requestedTokens = Number(payload.max_output_tokens ?? 8192);",
+  "      if (!Number.isInteger(requestedTokens) || requestedTokens < 1) {",
+  "        return new Response(\"max_output_tokens must be a positive integer\", { status: 400, headers: cors });",
+  "      }",
+  "      payload.max_output_tokens = Math.min(requestedTokens, MAX_OUTPUT_TOKENS);",
+  "      payload.store = false;",
+  "      payload.stream = false;",
+  "      body = JSON.stringify(payload);",
+  "      headers.set(\"Content-Type\", \"application/json\");",
+  "    }",
+  "",
+  "    try {",
+  "      const upstream = await fetch(\"https://api.openai.com\" + url.pathname, {",
+  "        method,",
+  "        headers,",
+  "        body",
+  "      });",
+  "      const responseHeaders = new Headers({",
+  "        \"Content-Type\": upstream.headers.get(\"Content-Type\") || \"application/json\",",
+  "        \"Cache-Control\": \"no-store\",",
+  "        \"X-Content-Type-Options\": \"nosniff\"",
+  "      });",
+  "      cors.forEach((value, key) => responseHeaders.set(key, value));",
+  "      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });",
+  "    } catch {",
+  "      return new Response(\"OpenAI upstream unavailable\", { status: 502, headers: cors });",
+  "    }",
+  "  }",
+  "};"
 ].join('\n');
-function openAiSettingsMarkup(){return '<div class="nim-section"><div class="section-kicker">PROVIDER UTAMA · CHATGPT</div><p class="nim-intro">Cakra memakai OpenAI Responses API untuk model GPT dan tool calling. API key OpenAI <strong>tidak</strong> dimasukkan ke browser atau localStorage; simpan sebagai secret <code>OPENAI_API_KEY</code> pada Cloudflare Worker proxy.</p><div class="nim-form-grid"><label class="nim-field nim-wide"><span>URL proxy ChatGPT / OpenAI</span><input id="openAiProxyInput" class="field" type="url" autocomplete="url" placeholder="https://cakra-openai-proxy.example.workers.dev" value="'+esc(openAiConfig.proxy)+'"></label><label class="nim-field"><span>Model Quick</span><input id="openAiQuickInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.quick)+'"></label><label class="nim-field"><span>Model Default</span><input id="openAiDefaultInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.default)+'"></label><label class="nim-field nim-wide"><span>Model Complex</span><input id="openAiComplexInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.complex)+'"></label><datalist id="openAiModelSuggestions"><option value="gpt-6-luna"><option value="gpt-6.1-terra"><option value="gpt-6.2-sol"><option value="gpt-6.2-astra"></datalist></div><div class="nim-checks"><label><input id="openAiActiveInput" type="checkbox" '+(openAiConfig.active?'checked':'')+'> Aktifkan ChatGPT / OpenAI</label></div><div class="nim-actions"><button class="btn btn-primary" id="openAiTestSaveBtn" type="button">Tes &amp; Simpan ChatGPT</button><button class="btn" id="openAiClearBtn" type="button">Hapus proxy</button></div><div class="nim-log" id="openAiTestLog" aria-live="polite">'+(openAiConfig.active?'Proxy tersimpan. Jalankan tes koneksi untuk memverifikasi API.':'Proxy belum dikonfigurasi.')+'</div><details class="nim-guide"><summary>Pasang Cloudflare Worker proxy aman</summary><ol><li>Buat Worker baru di Cloudflare dan tempel kode di bawah.</li><li>Tambahkan secret bernama <code>OPENAI_API_KEY</code> melalui Settings → Variables and Secrets. Jangan taruh key di source code.</li><li>Deploy Worker, lalu salin URL Worker ke kolom proxy di atas.</li><li>Tambahkan Cloudflare Rate Limiting untuk endpoint Worker sebelum membagikan situs. CORS bukan autentikasi.</li><li>Worker hanya meneruskan <code>/v1/models</code> dan <code>/v1/responses</code>; key tetap berada di server.</li></ol><pre id="openAiWorkerCode"></pre><button class="btn" id="openAiCopyWorker" type="button">Salin kode Worker OpenAI</button></details></div>'}
-function saveOpenAiSettingsFromSheet(){const body=$('sheetBody');const proxy=String(body.querySelector('#openAiProxyInput')?.value||'').trim().replace(/\/+$/,'');const quick=String(body.querySelector('#openAiQuickInput')?.value||'gpt-6-luna').trim();const normal=String(body.querySelector('#openAiDefaultInput')?.value||'gpt-6.2-sol').trim();const complex=String(body.querySelector('#openAiComplexInput')?.value||'gpt-6.2-astra').trim();const active=!!body.querySelector('#openAiActiveInput')?.checked;if(active&&!proxy){toast('Masukkan URL proxy OpenAI sebelum mengaktifkan ChatGPT.','error');return false}if(proxy){try{const u=new URL(proxy);if(!['https:','http:'].includes(u.protocol)||(u.protocol==='http:'&&!['localhost','127.0.0.1'].includes(u.hostname))||u.username||u.password||u.search||u.hash)throw new Error()}catch(e){toast('URL proxy OpenAI tidak valid. Gunakan HTTPS tanpa query atau fragment.','error');return false}}if(!quick||!normal||!complex){toast('Ketiga nama model OpenAI harus diisi.','error');return false}openAiConfig={proxy,quick,default:normal,complex,active};storeSet(OPENAI_KEY,JSON.stringify(openAiConfig));renderProjectControls();return true}
+const OPENAI_RATE_LIMIT_CONFIG = "[[ratelimits]]\nname = \"CAKRA_RATE_LIMITER\"\nnamespace_id = \"1001\" # Ganti dengan namespace ID unik di akun Cloudflare Anda.\n\n[ratelimits.simple]\nlimit = 60\nperiod = 60";function openAiSettingsMarkup(){return '<div class="nim-section"><div class="section-kicker">PROVIDER UTAMA · CHATGPT</div><p class="nim-intro">Cakra memakai OpenAI Responses API. API key tidak disimpan di browser: simpan sebagai secret <code>OPENAI_API_KEY</code> di Cloudflare Worker. Worker contoh ini membatasi request dan menolak request jika rate limiter belum terpasang.</p><div class="nim-form-grid"><label class="nim-field nim-wide"><span>URL proxy ChatGPT / OpenAI</span><input id="openAiProxyInput" class="field" type="url" autocomplete="url" placeholder="https://cakra-openai-proxy.example.workers.dev" value="'+esc(openAiConfig.proxy)+'"></label><label class="nim-field"><span>Model Quick</span><input id="openAiQuickInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.quick)+'"></label><label class="nim-field"><span>Model Default</span><input id="openAiDefaultInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.default)+'"></label><label class="nim-field nim-wide"><span>Model Complex</span><input id="openAiComplexInput" class="field" list="openAiModelSuggestions" value="'+esc(openAiConfig.complex)+'"></label><datalist id="openAiModelSuggestions"><option value="gpt-6-luna"><option value="gpt-6.1-terra"><option value="gpt-6.2-sol"><option value="gpt-6.2-astra"></datalist></div><div class="nim-checks"><label><input id="openAiActiveInput" type="checkbox" '+(openAiConfig.active?'checked':'')+'> Aktifkan ChatGPT / OpenAI</label></div><div class="nim-actions"><button class="btn btn-primary" id="openAiTestSaveBtn" type="button">Tes &amp; Simpan ChatGPT</button><button class="btn" id="openAiClearBtn" type="button">Hapus proxy</button></div><div class="nim-log" id="openAiTestLog" aria-live="polite">'+(openAiConfig.active?'Proxy tersimpan. Jalankan tes koneksi untuk memverifikasi API.':'Proxy belum dikonfigurasi.')+'</div><details class="nim-guide"><summary>Pasang Cloudflare Worker proxy dengan pengaman</summary><ol><li>Buat Worker baru dan tempel kode di bawah.</li><li>Tambahkan secret <code>OPENAI_API_KEY</code> pada Settings → Variables and Secrets. Jangan taruh API key di HTML/GitHub.</li><li>Tambahkan binding rate limit bernama <code>CAKRA_RATE_LIMITER</code> memakai potongan <code>wrangler.toml</code> di bawah. Ganti <code>namespace_id</code> dengan ID unik di akun Cloudflare. Worker sengaja mengembalikan 503 bila binding belum ada.</li><li>Limit awal 60 request per menit per IP; Cloudflare menghitungnya secara approximate per lokasi edge. CORS bukan autentikasi. Untuk aplikasi multi-user, tambahkan autentikasi/Cloudflare Access dan rate limit berdasarkan identitas user.</li><li>Model bawaan di-allowlist. Tambahkan ID lain melalui variable <code>OPENAI_ALLOWED_MODELS</code> (pisahkan dengan koma). Worker membatasi ukuran body dan token, serta memaksa <code>store:false</code>.</li></ol><div class="section-kicker">SOURCE WORKER</div><pre id="openAiWorkerCode"></pre><button class="btn" id="openAiCopyWorker" type="button">Salin kode Worker OpenAI</button><div class="section-kicker" style="margin-top:12px">WRANGLER RATE LIMIT BINDING</div><pre id="openAiRateLimitCode"></pre><button class="btn" id="openAiCopyRateLimit" type="button">Salin konfigurasi rate limit</button></details></div>'}
+function saveOpenAiSettingsFromSheet(){const body=$('sheetBody');const proxy=String(body.querySelector('#openAiProxyInput')?.value||'').trim().replace(/\/+$/,'');const quick=String(body.querySelector('#openAiQuickInput')?.value||'gpt-6-luna').trim();const normal=String(body.querySelector('#openAiDefaultInput')?.value||'gpt-6.2-sol').trim();const complex=String(body.querySelector('#openAiComplexInput')?.value||'gpt-6.2-astra').trim();const active=!!body.querySelector('#openAiActiveInput')?.checked;if(active&&!proxy){toast('Masukkan URL proxy OpenAI sebelum mengaktifkan ChatGPT.','error');return false}if(proxy){try{const u=new URL(proxy);if(!['https:','http:'].includes(u.protocol)||(u.protocol==='http:'&&!['localhost','127.0.0.1'].includes(u.hostname))||u.username||u.password||u.search||u.hash)throw new Error()}catch(e){toast('URL proxy OpenAI tidak valid. Gunakan HTTPS tanpa query atau fragment.','error');return false}}if(!quick||!normal||!complex){toast('Ketiga nama model OpenAI harus diisi.','error');return false}openAiConfig={proxy,quick,default:normal,complex,active};storeProviderConfig(OPENAI_KEY,openAiConfig,'Konfigurasi ChatGPT');renderProjectControls();return true}
 function openAiEndpoint(path){const base=String(openAiConfig.proxy||'').trim().replace(/\/+$/,'');if(!base)throw new Error('URL proxy ChatGPT belum diatur.');return base.endsWith('/v1')?base+path.replace(/^\/v1/,''):base+path}
 async function openAiFetch(path,init={},externalSignal=null){const controller=new AbortController();let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort()},120000);const abort=()=>controller.abort();if(externalSignal){if(externalSignal.aborted)controller.abort();else externalSignal.addEventListener('abort',abort,{once:true})}try{const response=await fetch(openAiEndpoint(path),{...init,signal:controller.signal,headers:{'Content-Type':'application/json',...(init.headers||{})}});const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){data={raw}}if(!response.ok){const message=data?.error?.message||data?.message||data?.detail||raw||('HTTP '+response.status);const error=new Error('OpenAI API HTTP '+response.status+': '+String(message).slice(0,600));error.httpStatus=response.status;throw error}return data}catch(error){if(externalSignal?.aborted)throw new DOMException('Permintaan dibatalkan','AbortError');if(timedOut)throw new Error('Permintaan ChatGPT melewati batas waktu 120 detik.');throw error}finally{clearTimeout(timer);externalSignal?.removeEventListener('abort',abort)}}
 function openAiModelForTier(tier){return String(openAiConfig[tier==='quick'?'quick':tier==='complex'?'complex':'default']||openAiConfig.default).trim()}
@@ -732,7 +842,8 @@ function formatOpenAiTextPart(part,citations){
 async function openAiSample(prompt,options={}){if(!openAiConfig.active||!openAiConfig.proxy)throw new Error('Provider ChatGPT belum aktif.');const tier=['quick','default','complex'].includes(options.modelTier)?options.modelTier:'default';const model=openAiModelForTier(tier);if(!model)throw new Error('Nama model OpenAI kosong.');const supplied=Array.isArray(options.tools)?options.tools:[];const functions=supplied.filter(t=>t&&t.name&&t.inputSchema).map(t=>({type:'function',name:t.name,description:t.description||'',parameters:t.inputSchema,strict:false}));const builtins=supplied.filter(t=>t&&t.type==='builtin').map(t=>({type:t.name}));const tools=[...functions,...builtins];let input=[{role:'user',content:String(prompt??'')}],accumulated='',toolCount=0,round=0,citations=new Map();while(round<12){round++;if(options.signal?.aborted)throw new DOMException('Permintaan dibatalkan','AbortError');const body={model,input,store:false,max_output_tokens:Math.max(2048,Math.min(16384,Number(options.maxTokens)||8192)),reasoning:{effort:tier==='complex'?'high':(tier==='quick'&&/gpt-6-luna|gpt-6[.]1-terra/.test(model)?'none':'medium')}};if(tools.length)body.tools=tools;const response=await openAiFetch('/v1/responses',{method:'POST',body:JSON.stringify(body)},options.signal);const output=Array.isArray(response.output)?response.output:[];const textParts=[];for(const item of output){if(item.type==='message'&&Array.isArray(item.content))for(const part of item.content)if(part.type==='output_text'||part.type==='refusal')textParts.push(formatOpenAiTextPart(part,citations))}if(textParts.length){accumulated+=textParts.join('');options.onText?.({text:accumulated})}if(response.status==='failed')throw new Error(response.error?.message||'OpenAI Responses API gagal.');const calls=output.filter(item=>item.type==='function_call');if(!calls.length){const refs=[...citations.entries()].map(([url,title])=>'- ['+title+'](<'+url+'>)').join('\n');if(refs)accumulated+='\n\nSumber:\n'+refs;return {text:accumulated,truncated:response.status==='incomplete'||response.incomplete_details?.reason==='max_output_tokens',usage:response.usage||null,model}}input.push(...output);for(const call of calls){if(!call.call_id)throw new Error('OpenAI mengembalikan function_call tanpa call_id.');toolCount++;if(toolCount>20)throw new Error('Batas alat OpenAI tercapai: maksimal 20 pemanggilan per sesi.');const tool=supplied.find(t=>t&&t.name===call.name&&typeof t.execute==='function');let args={};try{args=JSON.parse(call.arguments||'{}')}catch(e){args={__invalid_json__:true}}let result;if(!tool)result={error:'Tool tidak tersedia atau tidak diizinkan: '+String(call.name||'')};else if(args.__invalid_json__)result={error:'Argumen tool bukan JSON valid.'};else{try{result=await tool.execute(args)}catch(error){result={error:String(error?.message||error)}}}let serialized;try{serialized=typeof result==='string'?result:JSON.stringify(result??null)}catch(e){serialized=String(result)}if(serialized.length>120000)serialized=serialized.slice(0,120000)+'… [hasil dipotong]';input.push({type:'function_call_output',call_id:call.call_id,output:serialized})}}throw new Error('OpenAI melewati 12 putaran tool-calling tanpa jawaban akhir.')}
 function appendOpenAiLog(line,kind=''){const log=$('sheetBody').querySelector('#openAiTestLog');if(!log)return;const row=document.createElement('div');row.className='nim-log-line '+kind;row.textContent=line;log.append(row);log.scrollTop=log.scrollHeight}
 function missingOpenAiModels(ids,config){const available=new Set((Array.isArray(ids)?ids:[]).map(x=>String(x||'')));return [['Quick',config.quick],['Default',config.default],['Complex',config.complex]].filter(([,model])=>String(model||'').trim()&&!available.has(String(model))).map(([tier,model])=>({tier,model:String(model)}))}
-async function testAndSaveOpenAi(){const body=$('sheetBody');if(!saveOpenAiSettingsFromSheet())return;if(!openAiConfig.active){toast('Aktifkan ChatGPT dan isi URL proxy terlebih dahulu.','error');return}const button=body.querySelector('#openAiTestSaveBtn');button.disabled=true;button.textContent='Menguji…';const log=body.querySelector('#openAiTestLog');log.replaceChildren();try{appendOpenAiLog('GET /v1/models · memeriksa Worker dan autentikasi server…');const models=await openAiFetch('/v1/models',{method:'GET'});const ids=(models?.data||[]).map(x=>String(x.id||''));appendOpenAiLog('✓ Proxy merespons · '+ids.length+' model terdaftar','ok');if(ids.length){const missing=missingOpenAiModels(ids,openAiConfig);if(missing.length)throw new Error('Model tidak tersedia untuk API key ini: '+missing.map(x=>x.tier+' ('+x.model+')').join(', ')+'. Periksa nama model atau akses proyek OpenAI.')}appendOpenAiLog(ids.length?'✓ Ketiga model tier tersedia pada daftar API key.':'Daftar model kosong; uji inferensi Default tetap dijalankan.','ok');appendOpenAiLog('POST /v1/responses · menguji '+openAiConfig.default+'…');const result=await openAiFetch('/v1/responses',{method:'POST',body:JSON.stringify({model:openAiConfig.default,input:'Balas persis: CAKRA-OK',max_output_tokens:40,store:false})});const answer=(result.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text||'').join(' ');if(result.status!=='completed'||!answer)throw new Error('Responses API tidak mengembalikan jawaban teks yang selesai.');appendOpenAiLog('✓ Responses API berhasil · '+answer.slice(0,100),'ok');toast('ChatGPT/OpenAI terhubung dan ketiga tier model tersedia.','success')}catch(error){openAiConfig.active=false;storeSet(OPENAI_KEY,JSON.stringify(openAiConfig));appendOpenAiLog('✗ '+String(error.message||error),'error');toast('Tes ChatGPT gagal. Periksa URL Worker, secret, akses ketiga model, dan Rate Limiting.','error')}finally{button.disabled=false;button.textContent='Tes & Simpan ChatGPT';renderProjectControls()}}
+function validateOpenAiModelCatalog(ids,config){if(!Array.isArray(ids)||!ids.length)throw new Error('Daftar model kosong; Worker atau API key tidak mengembalikan katalog model.');const missing=missingOpenAiModels(ids,config);if(missing.length)throw new Error('Model tidak tersedia untuk API key ini: '+missing.map(x=>x.tier+' ('+x.model+')').join(', ')+'. Periksa nama model atau akses proyek OpenAI.');return [...new Set(ids.map(x=>String(x||'')))].length}
+async function testAndSaveOpenAi(){const body=$('sheetBody');if(!saveOpenAiSettingsFromSheet())return;if(!openAiConfig.active){toast('Aktifkan ChatGPT dan isi URL proxy terlebih dahulu.','error');return}const button=body.querySelector('#openAiTestSaveBtn');button.disabled=true;button.textContent='Menguji…';const log=body.querySelector('#openAiTestLog');log.replaceChildren();try{appendOpenAiLog('GET /v1/models · memeriksa Worker dan autentikasi server…');const models=await openAiFetch('/v1/models',{method:'GET'});const ids=(models?.data||[]).map(x=>String(x.id||''));appendOpenAiLog('✓ Proxy merespons · '+ids.length+' model terdaftar','ok');const availableCount=validateOpenAiModelCatalog(ids,openAiConfig);appendOpenAiLog('✓ Ketiga model tier tersedia · '+availableCount+' ID model terdaftar','ok');appendOpenAiLog('POST /v1/responses · menguji '+openAiConfig.default+'…');const result=await openAiFetch('/v1/responses',{method:'POST',body:JSON.stringify({model:openAiConfig.default,input:'Balas persis: CAKRA-OK',max_output_tokens:40,store:false})});const answer=(result.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text||'').join(' ');if(result.status!=='completed'||!answer)throw new Error('Responses API tidak mengembalikan jawaban teks yang selesai.');appendOpenAiLog('✓ Responses API berhasil · '+answer.slice(0,100),'ok');toast('ChatGPT/OpenAI terhubung dan ketiga tier model tersedia.','success')}catch(error){openAiConfig.active=false;storeSet(OPENAI_KEY,JSON.stringify(openAiConfig));appendOpenAiLog('✗ '+String(error.message||error),'error');toast('Tes ChatGPT gagal. Periksa URL Worker, secret, akses ketiga model, dan Rate Limiting.','error')}finally{button.disabled=false;button.textContent='Tes & Simpan ChatGPT';renderProjectControls()}}
 function clearOpenAiSettings(){storeRemove(OPENAI_KEY);openAiConfig={proxy:'',quick:'gpt-6-luna',default:'gpt-6.2-sol',complex:'gpt-6.2-astra',active:false};renderProjectControls();closeSheet();toast('Konfigurasi proxy ChatGPT dihapus.','success')}
 let nimFallbackToastAt=0;
 const NIM_TIMEOUT_MS=150000;
@@ -807,14 +918,14 @@ function nimSettingsMarkup(){const proxy=nimConfig.proxy||defaultNimProxy();retu
  <div class="nim-actions"><button class="btn btn-primary" id="nimTestSaveBtn" type="button">Tes &amp; Simpan</button><button class="btn" id="nimClearBtn" type="button">Hapus kunci</button></div>
  <div class="nim-log" id="nimTestLog" aria-live="polite">${nimConfig.active&&nimConfig.key?'Konfigurasi tersimpan. Gunakan Tes & Simpan untuk memeriksa proxy dan tool calling.':'Belum ada koneksi yang diuji.'}</div>
  <details class="nim-guide"><summary>Panduan memasang Cloudflare Worker proxy</summary><ol><li>Buat Worker baru di Cloudflare Workers.</li><li>Tempel kode di bawah pada editor Worker, lalu deploy.</li><li>Isi URL Worker pada kolom proxy. Worker tidak menyimpan kunci; Authorization diteruskan langsung ke NVIDIA.</li><li>Pastikan Worker menerima <code>/v1/models</code>, <code>/v1/chat/completions</code>, serta <code>/v1/status/{requestId}</code> untuk respons asinkron 202.</li></ol><pre id="nimWorkerCode"></pre><button class="btn" id="nimCopyWorker" type="button">Salin kode Worker</button></details>`}
-function bindNimSettings(sheet){const code=sheet.querySelector('#nimWorkerCode');if(code)code.textContent=NIM_WORKER_SOURCE;const openCode=sheet.querySelector('#openAiWorkerCode');if(openCode)openCode.textContent=OPENAI_WORKER_SOURCE;sheet.querySelector('#nimTestSaveBtn')?.addEventListener('click',testAndSaveNim);sheet.querySelector('#nimClearBtn')?.addEventListener('click',clearNimSettings);sheet.querySelector('#nimCopyWorker')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(NIM_WORKER_SOURCE);toast('Kode Worker NIM disalin.','success')}catch(e){toast('Clipboard tidak tersedia. Pilih kode pada kotak untuk menyalin.','error')}});sheet.querySelector('#openAiTestSaveBtn')?.addEventListener('click',testAndSaveOpenAi);sheet.querySelector('#openAiClearBtn')?.addEventListener('click',clearOpenAiSettings);sheet.querySelector('#openAiCopyWorker')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(OPENAI_WORKER_SOURCE);toast('Kode proxy OpenAI disalin.','success')}catch(e){toast('Clipboard tidak tersedia. Pilih kode pada kotak untuk menyalin.','error')}})}
+function bindNimSettings(sheet){const code=sheet.querySelector('#nimWorkerCode');if(code)code.textContent=NIM_WORKER_SOURCE;const openCode=sheet.querySelector('#openAiWorkerCode');if(openCode)openCode.textContent=OPENAI_WORKER_SOURCE;const rateCode=sheet.querySelector('#openAiRateLimitCode');if(rateCode)rateCode.textContent=OPENAI_RATE_LIMIT_CONFIG;sheet.querySelector('#nimTestSaveBtn')?.addEventListener('click',testAndSaveNim);sheet.querySelector('#nimClearBtn')?.addEventListener('click',clearNimSettings);sheet.querySelector('#nimCopyWorker')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(NIM_WORKER_SOURCE);toast('Kode Worker NIM disalin.','success')}catch(e){toast('Clipboard tidak tersedia. Pilih kode pada kotak untuk menyalin.','error')}});sheet.querySelector('#openAiTestSaveBtn')?.addEventListener('click',testAndSaveOpenAi);sheet.querySelector('#openAiClearBtn')?.addEventListener('click',clearOpenAiSettings);sheet.querySelector('#openAiCopyWorker')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(OPENAI_WORKER_SOURCE);toast('Kode proxy OpenAI disalin.','success')}catch(e){toast('Clipboard tidak tersedia. Pilih kode pada kotak untuk menyalin.','error')}});sheet.querySelector('#openAiCopyRateLimit')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(OPENAI_RATE_LIMIT_CONFIG);toast('Konfigurasi rate limit disalin.','success')}catch(e){toast('Clipboard tidak tersedia. Pilih konfigurasi pada kotak untuk menyalin.','error')}})}
 function saveNimSettingsFromSheet(){const body=$('sheetBody');if(!saveOpenAiSettingsFromSheet())return false;const key=cleanNimKey(body.querySelector('#nimKeyInput')?.value||nimConfig.key);const proxy=String(body.querySelector('#nimProxyInput')?.value||'').trim().replace(/\/+$/,'');const quick=String(body.querySelector('#nimQuickInput')?.value||'').trim();const normal=String(body.querySelector('#nimDefaultInput')?.value||'').trim();const complex=String(body.querySelector('#nimComplexInput')?.value||'').trim();const active=!!body.querySelector('#nimActiveInput')?.checked;const fallback=!!body.querySelector('#nimFallbackInput')?.checked;
  if(active&&!key){toast('Isi kunci NVIDIA NIM sebelum mengaktifkan koneksi.','error');return false}if(proxy){try{const u=new URL(proxy);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch(e){toast('URL proxy tidak valid. Gunakan URL http:// atau https://.','error');return false}}
- if(!quick||!normal||!complex){toast('Ketiga nama model harus diisi.','error');return false}nimConfig={key,proxy,quick,default:normal,complex,active,fallback};storeSet(NIM_KEY,JSON.stringify(nimConfig));storeSet(GW_KEY,proxy);storeRemove('cakra_gt');renderProjectControls();toast('Konfigurasi NVIDIA NIM disimpan.','success');closeSheet();return true;
+ if(!quick||!normal||!complex){toast('Ketiga nama model harus diisi.','error');return false}nimConfig={key,proxy,quick,default:normal,complex,active,fallback};const keySaved=storeProviderConfig(NIM_KEY,nimConfig,'Konfigurasi NVIDIA NIM');const proxySaved=storeSet(GW_KEY,proxy);storeRemove('cakra_gt');renderProjectControls();if(keySaved&&proxySaved)toast('Konfigurasi NVIDIA NIM disimpan.','success');else if(keySaved&&!proxySaved)toast('Proxy NVIDIA NIM hanya tersedia selama sesi ini; penyimpanan permanen diblokir browser.','error');closeSheet();return true;
 }
 function appendNimLog(line,kind=''){const log=$('sheetBody').querySelector('#nimTestLog');if(!log)return;const row=document.createElement('div');row.className='nim-log-line '+kind;row.textContent=line;log.append(row);log.scrollTop=log.scrollHeight}
 async function testAndSaveNim(){const body=$('sheetBody');const key=cleanNimKey(body.querySelector('#nimKeyInput')?.value||'');const proxy=String(body.querySelector('#nimProxyInput')?.value||'').trim().replace(/\/+$/,'');const quick=String(body.querySelector('#nimQuickInput')?.value||'').trim(),normal=String(body.querySelector('#nimDefaultInput')?.value||'').trim(),complex=String(body.querySelector('#nimComplexInput')?.value||'').trim();if(!key){toast('Kunci NVIDIA NIM wajib diisi.','error');return}if(!quick||!normal||!complex){toast('Nama ketiga model wajib diisi.','error');return}if(proxy){try{const u=new URL(proxy);if(!['http:','https:'].includes(u.protocol))throw new Error()}catch(e){toast('URL proxy tidak valid.','error');return}}
- nimConfig={key,proxy,quick,default:normal,complex,active:!!body.querySelector('#nimActiveInput')?.checked,fallback:!!body.querySelector('#nimFallbackInput')?.checked};storeSet(NIM_KEY,JSON.stringify(nimConfig));storeSet(GW_KEY,proxy);storeRemove('cakra_gt');renderProjectControls();const button=body.querySelector('#nimTestSaveBtn');button.disabled=true;button.textContent='Menguji…';const log=body.querySelector('#nimTestLog');log.replaceChildren();appendNimLog('GET /v1/models · memeriksa autentikasi dan proxy…');
+ nimConfig={key,proxy,quick,default:normal,complex,active:!!body.querySelector('#nimActiveInput')?.checked,fallback:!!body.querySelector('#nimFallbackInput')?.checked};storeProviderConfig(NIM_KEY,nimConfig,'Konfigurasi NVIDIA NIM');if(!storeSet(GW_KEY,proxy))toast('Proxy NVIDIA NIM hanya tersedia selama sesi ini; penyimpanan permanen diblokir browser.','error');storeRemove('cakra_gt');renderProjectControls();const button=body.querySelector('#nimTestSaveBtn');button.disabled=true;button.textContent='Menguji…';const log=body.querySelector('#nimTestLog');log.replaceChildren();appendNimLog('GET /v1/models · memeriksa autentikasi dan proxy…');
  try{const models=await nimFetch('/v1/models',{method:'GET'});const ids=(models?.data||[]).map(x=>String(x.id||''));appendNimLog('✓ /v1/models berhasil · '+ids.length+' model terdaftar','ok');const entries=[['quick',quick],['default',normal],['complex',complex]];let all=true;for(const [tier,name] of entries){try{if(ids.length&&!ids.includes(name)){appendNimLog('! '+tier+': '+name+' tidak muncul pada daftar model.','warn');all=false;continue}const pingTool={name:'ping',description:'Kembalikan tanda ping untuk menguji tool calling.',inputSchema:{type:'object',properties:{message:{type:'string'}},required:['message'],additionalProperties:false}};const result=await nimChat(name,[{role:'user',content:'Gunakan tool ping sekarang dengan message "cakra-ok". Jangan jawab dengan teks biasa.'}],{tools:[pingTool],toolChoice:'required',maxTokens:512});const calls=result?.choices?.[0]?.message?.tool_calls||[];if(calls.some(x=>(x.function?.name||x.name)==='ping'))appendNimLog('✓ '+tier+': '+name+' · tool calling aktif','ok');else{appendNimLog('✗ '+tier+': model tidak memanggil tool ping.','error');all=false}}catch(error){all=false;const status=error.httpStatus===404?' · 404: bukan proxy/endpoint atau model tidak ditemukan':error.httpStatus?' · HTTP '+error.httpStatus:'';appendNimLog('✗ '+tier+': '+error.message+status,'error')}}
  if(all){appendNimLog('✓ Ketiga tier lolos tes tool calling.','ok');toast('NVIDIA NIM aktif dan ketiga model lolos tes.','success')}else{appendNimLog('! Sebagian pengujian gagal. Periksa nama model, tool calling, proxy, dan CSP.','warn');toast('Konfigurasi tersimpan, tetapi sebagian tes gagal.','error')}
  }catch(error){const status=error.httpStatus===404?' · 404 berarti endpoint/proxy bukan Worker Cakra yang sesuai':error.httpStatus?' · HTTP '+error.httpStatus:'';const csp=error.httpStatus===undefined?' · Tidak menerima status HTTP; kemungkinan CORS/CSP, URL proxy, atau jaringan.':'';appendNimLog('✗ '+error.message+status+csp,'error');toast('Tes NIM gagal. Periksa log koneksi.','error')}

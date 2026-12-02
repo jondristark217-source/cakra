@@ -1,3 +1,4 @@
+# CI replay for the current Cakra hardening candidate; source matches audit/cakra-hardening-current.
 name: Validate Cakra
 
 on:
@@ -101,6 +102,97 @@ jobs:
           NODE
           node --check /tmp/cakra-openai-worker.mjs
 
+      - name: Test OpenAI Worker proxy security and limits
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import worker from 'file:///tmp/cakra-openai-worker.mjs';
+          import assert from 'node:assert/strict';
+
+          const origin = 'https://jondristark217-source.github.io';
+          let upstream = null;
+          globalThis.fetch = async (url, init) => {
+            upstream = { url, init, body: init?.body ? JSON.parse(init.body) : null };
+            return new Response(JSON.stringify({ id: 'response-test' }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            });
+          };
+
+          const allowLimiter = { limit: async ({ key }) => ({ success: true, key }) };
+          const baseEnv = { OPENAI_API_KEY: 'test-secret', CAKRA_RATE_LIMITER: allowLimiter };
+          const makeRequest = (path, method = 'GET', body = undefined, headers = {}) => new Request(
+            'https://cakra-worker.example' + path,
+            {
+              method,
+              headers: {
+                Origin: origin,
+                'CF-Connecting-IP': '203.0.113.10',
+                ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+                ...headers
+              },
+              body
+            }
+          );
+          const expectStatus = async (label, request, env, status) => {
+            const response = await worker.fetch(request, env);
+            assert.equal(response.status, status, label);
+            return response;
+          };
+
+          await expectStatus('rejects an unapproved origin',
+            makeRequest('/v1/models', 'GET', undefined, { Origin: 'https://evil.example' }), baseEnv, 403);
+          await expectStatus('rejects unknown paths', makeRequest('/v1/private'), baseEnv, 404);
+          await expectStatus('rejects wrong HTTP methods', makeRequest('/v1/responses', 'GET'), baseEnv, 405);
+          await expectStatus('fails closed without API secret',
+            makeRequest('/v1/models'), { CAKRA_RATE_LIMITER: allowLimiter }, 503);
+          await expectStatus('fails closed without rate limiter binding',
+            makeRequest('/v1/models'), { OPENAI_API_KEY: 'test-secret' }, 503);
+          await expectStatus('enforces rate limit',
+            makeRequest('/v1/models'), {
+              ...baseEnv,
+              CAKRA_RATE_LIMITER: { limit: async () => ({ success: false }) }
+            }, 429);
+          await expectStatus('rejects invalid JSON',
+            makeRequest('/v1/responses', 'POST', '{invalid'), baseEnv, 400);
+          await expectStatus('requires a model ID',
+            makeRequest('/v1/responses', 'POST', JSON.stringify({ input: 'test' })), baseEnv, 400);
+          await expectStatus('rejects models outside the allowlist',
+            makeRequest('/v1/responses', 'POST', JSON.stringify({ model: 'not-allowed' })), baseEnv, 400);
+          await expectStatus('rejects non-integer output-token limits',
+            makeRequest('/v1/responses', 'POST', JSON.stringify({ model: 'gpt-6.2-sol', max_output_tokens: 1.5 })), baseEnv, 400);
+
+          const oversized = JSON.stringify({ model: 'gpt-6.2-sol', content: 'x'.repeat(1_048_600) });
+          await expectStatus('limits request body to 1 MiB',
+            makeRequest('/v1/responses', 'POST', oversized), baseEnv, 413);
+
+          const valid = await expectStatus('forwards an allowed Responses request',
+            makeRequest('/v1/responses', 'POST', JSON.stringify({
+              model: 'gpt-6.2-sol',
+              max_output_tokens: 20_000,
+              store: true,
+              stream: true
+            })), baseEnv, 200);
+          assert.equal(upstream.url, 'https://api.openai.com/v1/responses');
+          assert.equal(upstream.init.headers.get('Authorization'), 'Bearer test-secret');
+          assert.equal(upstream.body.store, false, 'storage must be disabled by the Worker');
+          assert.equal(upstream.body.stream, false, 'streaming must be disabled by this proxy');
+          assert.equal(upstream.body.max_output_tokens, 16_384, 'output tokens must be capped');
+          assert.equal(valid.headers.get('Cache-Control'), 'no-store');
+          assert.equal(valid.headers.get('Access-Control-Allow-Origin'), origin);
+
+          await expectStatus('allows explicitly configured extra model IDs',
+            makeRequest('/v1/responses', 'POST', JSON.stringify({ model: 'custom-model' })),
+            { ...baseEnv, OPENAI_ALLOWED_MODELS: 'custom-model' }, 200);
+          await expectStatus('supports model catalog lookup',
+            makeRequest('/v1/models'), baseEnv, 200);
+          const preflight = await expectStatus('supports CORS preflight',
+            makeRequest('/v1/responses', 'OPTIONS'), baseEnv, 204);
+          assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), origin);
+
+          console.log('OpenAI Worker security, privacy, and request-limit tests passed');
+          NODE
+
       - name: Test recovery from corrupt backups and safe terminal moves
         shell: bash
         run: |
@@ -167,6 +259,89 @@ jobs:
             { tier: 'Complex', model: 'gpt-6.2-astra' }
           ]);
           console.log('OpenAI Quick, Default, and Complex tier validation passed');
+          NODE
+
+      - name: Test non-empty OpenAI model catalog and local-save feedback
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const source = fs.readFileSync('index.html', 'utf8');
+
+          const missingMatch = source.match(/function missingOpenAiModels\(ids,config\)\{[^\n]*\}/);
+          const catalogMatch = source.match(/function validateOpenAiModelCatalog\(ids,config\)\{[^\n]*\}/);
+          if (!missingMatch || !catalogMatch) throw new Error('OpenAI model catalog helpers not found');
+          const catalogContext = {};
+          vm.runInNewContext(missingMatch[0] + '\n' + catalogMatch[0] + ';globalThis.validate = validateOpenAiModelCatalog;', catalogContext);
+          const config = { quick: 'gpt-6-luna', default: 'gpt-6.2-sol', complex: 'gpt-6.2-astra' };
+          assert.throws(
+            () => catalogContext.validate([], config),
+            /empty|kosong|no models/i,
+            'an empty /v1/models result must not be accepted as a valid model catalog'
+          );
+          assert.throws(
+            () => catalogContext.validate(['gpt-6.2-sol'], config),
+            /Quick|Complex/,
+            'all configured model tiers must be present in the model catalog'
+          );
+          assert.equal(catalogContext.validate(
+            ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.2-astra'], config
+          ), 3, 'a complete catalog must validate all three model tiers');
+
+          const persistStart = source.indexOf('function persist(){');
+          const persistEnd = source.indexOf('\nfunction scheduleSave()', persistStart);
+          if (persistStart < 0 || persistEnd < 0) throw new Error('persist function not found');
+          const persistSource = source.slice(persistStart, persistEnd);
+          const label = { textContent: '', style: {} };
+          const context = {
+            storeSet: () => false,
+            STORAGE_KEY: 'cakra:test',
+            S: {},
+            lastSavedAt: 0,
+            saveWarningShown: false,
+            $: () => label,
+            toast: () => {}
+          };
+          vm.runInNewContext(persistSource + ';globalThis.persist = persist;', context);
+          assert.equal(context.persist(), false, 'failed localStorage writes must report a failed durable save');
+          assert.match(label.textContent, /sementara|memori|gagal|tidak tersimpan/i,
+            'the UI must not claim an automatic durable save when localStorage rejects the write');
+          const providerStorageMatch = source.match(/function storeProviderConfig\(key,value,label\)\{[^\n]*\}/);
+          if (!providerStorageMatch) throw new Error('storeProviderConfig helper not found');
+          let warning = '';
+          const providerContext = {
+            storeSet: () => false,
+            JSON,
+            toast: message => { warning = message; }
+          };
+          vm.runInNewContext(providerStorageMatch[0] + ';globalThis.save = storeProviderConfig;', providerContext);
+          assert.equal(providerContext.save('provider:test', { active: true }, 'ChatGPT'), false,
+            'provider settings must report when storage is not durable');
+          assert.match(warning, /sementara|memori|tidak bertahan/i);
+          providerContext.storeSet = () => true;
+          assert.equal(providerContext.save('provider:test', { active: true }, 'ChatGPT'), true,
+            'provider settings should report durable storage when localStorage succeeds');
+          assert.match(source, /storeProviderConfig\(OPENAI_KEY/);
+          assert.match(source, /storeProviderConfig\(NIM_KEY/);
+
+          console.log('OpenAI catalog validation and local-save feedback regression tests passed');
+          NODE
+
+      - name: Test mission panel layout regression
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const rules = [...html.matchAll(/\.mission-panel\s*\{([^}]*)\}/g)];
+          const rule = rules.at(-1)?.[1] || '';
+          assert.match(rule, /position\s*:\s*absolute\s*;/);
+          assert.match(rule, /inset\s*:\s*0\s*;/);
+          assert.doesNotMatch(rule, /position\s*:\s*relative\s*;/);
+          console.log('Mission panel layout regression check passed');
           NODE
 
       - name: Check whitespace errors
