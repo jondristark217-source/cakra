@@ -31,10 +31,17 @@ jobs:
             grep -Ein 'claude|anthropic' index.html || true
             exit 1
           fi
-          if grep -Eo 'sk-[A-Za-z0-9_-]{24,}' index.html; then
-            echo "Possible OpenAI secret embedded in the client bundle"
+          if grep -Eo '(sk-[A-Za-z0-9_-]{24,}|nvapi-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,})' index.html; then
+            echo "Possible API key or access token embedded in the client bundle"
             exit 1
           fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path('index.html').read_text(encoding='utf-8')
+          if re.search(r"searchParams\\.get\\(\\s*['\\\"](?:gt|gw)['\\\"]", source):
+              raise SystemExit('Credentials/proxy must never be imported from URL query parameters')
+          PY
 
       - name: Extract inline scripts and validate JavaScript syntax
         shell: bash
@@ -79,6 +86,20 @@ jobs:
             echo "Checking $script"
             node --check "$script"
           done
+
+      - name: Validate generated OpenAI Worker source
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          const source = fs.readFileSync('index.html', 'utf8');
+          const match = source.match(/const OPENAI_WORKER_SOURCE = \\[([\\s\\S]*?)\\]\\.join\\('\\\\n'\\);/);
+          if (!match) throw new Error('OPENAI_WORKER_SOURCE not found');
+          const lines = vm.runInNewContext('[' + match[1] + ']');
+          fs.writeFileSync('/tmp/cakra-openai-worker.mjs', lines.join('\\n'));
+          NODE
+          node --check /tmp/cakra-openai-worker.mjs
 
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
