@@ -105,6 +105,12 @@ jobs:
           NODE
           node --check /tmp/cakra-openai-worker.mjs
 
+      - name: Verify standalone OpenAI Worker matches the UI template
+        run: cmp /tmp/cakra-openai-worker.mjs openai-worker.mjs
+
+      - name: Test standalone OpenAI Worker security and limits
+        run: node --test tests/openai-worker.test.mjs
+
       - name: Test OpenAI Worker proxy security and limits
         shell: bash
         run: |
