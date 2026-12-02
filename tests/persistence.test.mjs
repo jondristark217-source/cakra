@@ -11,6 +11,7 @@ function loadPersist(storageResult) {
   const label = { textContent: "Menyimpan…", style: {} };
   const notices = [];
   const context = vm.createContext({
+    S: {},
     STORAGE_KEY: "cakra-test",
     lastSavedAt: 123,
     storeSet: () => storageResult,
