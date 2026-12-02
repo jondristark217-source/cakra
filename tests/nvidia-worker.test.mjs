@@ -208,3 +208,17 @@ test('embeds the same Worker source that is checked in for deployment', async ()
   assert.ok(match, 'NIM_WORKER_SOURCE must be a JSON-encoded string constant');
   assert.equal(JSON.parse(match[1]), workerSource.trimEnd());
 });
+
+test('navigation dismisses an open settings sheet', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("if($('sheetOverlay').classList.contains('open'))closeSheet();"));
+});
+
+test('ships an exact app origin and rate-limit binding in the Worker config', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile(new URL('../nvidia-wrangler.example.toml', import.meta.url), 'utf8');
+  assert.match(config, /CAKRA_ALLOWED_ORIGIN\s*=\s*"https:\/\/jondristark217-source\.github\.io"/);
+  assert.match(config, /name\s*=\s*"CAKRA_NIM_RATE_LIMITER"/);
+  assert.match(config, /limit\s*=\s*60/);
+});
