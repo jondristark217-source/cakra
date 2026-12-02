@@ -133,8 +133,8 @@
 
 /* Motion graphics — ambient atmosphere, cinematic light, and tactile feedback */
 @keyframes cakraAmbientDrift{
-  0%{background-position:0% 0%,100% 100%,center}
-  100%{background-position:90% 100%,10% 0%,center}
+  0%{background-position:0% 0%,100% 100%}
+  100%{background-position:90% 100%,10% 0%}
 }
 @keyframes cakraHeaderFlow{
   0%,100%{background-position:0% 50%}
@@ -169,13 +169,14 @@
 .office3d{
   background-image:
     radial-gradient(ellipse at 22% 2%,rgba(102,217,160,.12),transparent 46%),
-    radial-gradient(ellipse at 88% 96%,rgba(26,140,170,.16),transparent 55%),
-    var(--bg2);
-  background-size:140% 140%,125% 125%,auto;
-  background-position:0% 0%,100% 100%,center;
+    radial-gradient(ellipse at 88% 96%,rgba(26,140,170,.16),transparent 55%);
+  background-color:var(--bg2);
+  background-size:140% 140%,125% 125%;
+  background-position:0% 0%,100% 100%;
   animation:cakraAmbientDrift 20s ease-in-out infinite alternate;
   transition:border-color .35s ease,box-shadow .35s ease;
 }
+.office3d.closed{animation:none}
 .office3d-head{
   background:linear-gradient(105deg,
     color-mix(in srgb,var(--panel) 94%,transparent),
