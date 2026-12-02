@@ -307,6 +307,24 @@ jobs:
           assert.equal(context.persist(), false, 'failed localStorage writes must report a failed durable save');
           assert.match(label.textContent, /sementara|memori|gagal|tidak tersimpan/i,
             'the UI must not claim an automatic durable save when localStorage rejects the write');
+          const providerStorageMatch = source.match(/function storeProviderConfig\(key,value,label\)\{[^\n]*\}/);
+          if (!providerStorageMatch) throw new Error('storeProviderConfig helper not found');
+          let warning = '';
+          const providerContext = {
+            storeSet: () => false,
+            JSON,
+            toast: message => { warning = message; }
+          };
+          vm.runInNewContext(providerStorageMatch[0] + ';globalThis.save = storeProviderConfig;', providerContext);
+          assert.equal(providerContext.save('provider:test', { active: true }, 'ChatGPT'), false,
+            'provider settings must report when storage is not durable');
+          assert.match(warning, /sementara|memori|tidak bertahan/i);
+          providerContext.storeSet = () => true;
+          assert.equal(providerContext.save('provider:test', { active: true }, 'ChatGPT'), true,
+            'provider settings should report durable storage when localStorage succeeds');
+          assert.match(source, /storeProviderConfig\(OPENAI_KEY/);
+          assert.match(source, /storeProviderConfig\(NIM_KEY/);
+
           console.log('OpenAI catalog validation and local-save feedback regression tests passed');
           NODE
 
