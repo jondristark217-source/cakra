@@ -39,7 +39,7 @@ jobs:
           from pathlib import Path
           import re
           source = Path('index.html').read_text(encoding='utf-8')
-          if re.search(r"searchParams\\.get\\(\\s*['\\\"](?:gt|gw)['\\\"]", source):
+          if re.search(r"searchParams\.get\(\s*['\"](?:gt|gw)['\"]", source):
               raise SystemExit('Credentials/proxy must never be imported from URL query parameters')
           PY
 
@@ -97,7 +97,7 @@ jobs:
           const match = source.match(/const OPENAI_WORKER_SOURCE = \\[([\\s\\S]*?)\\]\\.join\\('\\\\n'\\);/);
           if (!match) throw new Error('OPENAI_WORKER_SOURCE not found');
           const lines = vm.runInNewContext('[' + match[1] + ']');
-          fs.writeFileSync('/tmp/cakra-openai-worker.mjs', lines.join('\\n'));
+          fs.writeFileSync('/tmp/cakra-openai-worker.mjs', lines.join('\n'));
           NODE
           node --check /tmp/cakra-openai-worker.mjs
 
