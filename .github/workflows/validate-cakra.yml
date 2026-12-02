@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Test NVIDIA Worker proxy security and limits
+        run: node --test tests/nvidia-worker.test.mjs
+
       - name: Check for removed Claude integration and leaked API keys
         shell: bash
         run: |
