@@ -152,7 +152,7 @@ jobs:
           import vm from 'node:vm';
           import assert from 'node:assert/strict';
           const source = fs.readFileSync('index.html', 'utf8');
-          const match = source.match(/function missingOpenAiModels\\(ids,config\\)\\{[^\\n]*\\}/);
+          const match = source.match(/function missingOpenAiModels\(ids,config\)\{[^\n]*\}/);
           if (!match) throw new Error('missingOpenAiModels helper not found');
           const context = {};
           vm.runInNewContext(match[0] + ';globalThis.validate = missingOpenAiModels;', context);
