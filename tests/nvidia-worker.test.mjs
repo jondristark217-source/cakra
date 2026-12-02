@@ -135,3 +135,76 @@ test('supports NVIDIA asynchronous status polling without client credentials', a
   assert.equal(upstreamCalls[0].url, 'https://integrate.api.nvidia.com/v1/status/request-123');
   assert.equal(new Headers(upstreamCalls[0].init.headers).get('Authorization'), 'Bearer ' + SERVER_KEY);
 });
+
+test('handles a valid chat request with server-side authentication and capped tokens', async () => {
+  const response = await worker.fetch(request('/v1/chat/completions', {
+    method: 'POST',
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [{ role: 'user', content: 'hello' }],
+      max_tokens: 20_000,
+      stream: true,
+    }),
+    headers: { Authorization: 'Bearer browser-key' },
+  }), makeEnv());
+  assert.equal(response.status, 200);
+  assert.equal(upstreamCalls.length, 1);
+  assert.equal(upstreamCalls[0].url, 'https://integrate.api.nvidia.com/v1/chat/completions');
+  assert.equal(new Headers(upstreamCalls[0].init.headers).get('Authorization'), 'Bearer ' + SERVER_KEY);
+  const forwarded = JSON.parse(upstreamCalls[0].init.body);
+  assert.equal(forwarded.max_tokens, 16_384);
+  assert.equal(forwarded.stream, false);
+});
+
+test('rejects malformed JSON and non-JSON chat requests', async () => {
+  const malformed = await worker.fetch(request('/v1/chat/completions', {
+    method: 'POST',
+    body: '{invalid',
+  }), makeEnv());
+  const wrongType = await worker.fetch(new Request('https://cakra-nim.example.workers.dev/v1/chat/completions', {
+    method: 'POST',
+    headers: { Origin: APP_ORIGIN, 'CF-Connecting-IP': '203.0.113.10', 'Content-Type': 'text/plain' },
+    body: 'hello',
+  }), makeEnv());
+  assert.equal(malformed.status, 400);
+  assert.equal(wrongType.status, 415);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('answers exact-origin CORS preflight without forwarding upstream', async () => {
+  const response = await worker.fetch(request('/v1/chat/completions', {
+    method: 'OPTIONS',
+    headers: { 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+  }), makeEnv());
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), APP_ORIGIN);
+  assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('fails closed when the rate limiter throws', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv({
+    CAKRA_NIM_RATE_LIMITER: { limit: async () => { throw new Error('unavailable'); } },
+  }));
+  assert.equal(response.status, 503);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('does not request or persist an NVIDIA API key in the browser UI', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /nimKeyInput|nimConfig\.key|cleanNimKey/);
+  assert.match(html, /NVIDIA_API_KEY/);
+  assert.match(html, /Kunci NVIDIA NIM lama.*dihapus/i);
+});
+
+test('embeds the same Worker source that is checked in for deployment', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const [html, workerSource] = await Promise.all([
+    readFile(new URL('../index.html', import.meta.url), 'utf8'),
+    readFile(new URL('../nvidia-worker.mjs', import.meta.url), 'utf8'),
+  ]);
+  const match = html.match(/const NIM_WORKER_SOURCE\s*=\s*("(?:\\\\.|[^"])*");/);
+  assert.ok(match, 'NIM_WORKER_SOURCE must be a JSON-encoded string constant');
+  assert.equal(JSON.parse(match[1]), workerSource.trimEnd());
+});
