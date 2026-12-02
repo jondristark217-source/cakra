@@ -101,5 +101,48 @@ jobs:
           NODE
           node --check /tmp/cakra-openai-worker.mjs
 
+      - name: Test recovery from corrupt backups and safe terminal moves
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+
+          const source = fs.readFileSync('index.html', 'utf8');
+          const start = source.indexOf('function normalizeState(raw){');
+          const end = source.indexOf('\\nlet S;', start);
+          if (start < 0 || end < 0) throw new Error('normalizeState function not found');
+          const functionSource = source.slice(start, end);
+          const context = {
+            starter: { 'index.html': '<!doctype html>' },
+            defaultState: () => ({
+              cur: 'demo',
+              projects: { demo: {
+                name: 'Demo',
+                files: { 'index.html': '<!doctype html>' },
+                chat: [], versions: [], meta: {}, spec: '', tests: []
+              } },
+              fix: 2, theme: 'auto', mutu: 'standar'
+            })
+          };
+          vm.runInNewContext(functionSource + ';globalThis.__normalizeState = normalizeState;', context);
+          const recover = context.__normalizeState({
+            cur: 'missing',
+            projects: { broken: null }
+          });
+          assert.equal(recover.cur, 'demo', 'all-invalid backups should restore a valid default project');
+          assert.ok(recover.projects.demo, 'fallback project should exist');
+
+          const unsafe = JSON.parse('{"cur":"__proto__","projects":{"__proto__":{"name":"unsafe","files":{"index.html":"x"}}}}');
+          const safe = context.__normalizeState(unsafe);
+          assert.equal(safe.cur, 'demo', 'unsafe project IDs must not become the active project');
+          assert.ok(safe.projects.demo, 'unsafe project IDs should be discarded safely');
+
+          assert.match(source, /if\\(cmd===['"]mv['"]&&from\\.scope===to\\.scope&&from\\.path===to\\.path\\)/,
+            'mv-to-self guard should exist so moving a file onto itself cannot delete it');
+          console.log('Backup recovery and terminal move regression checks passed');
+          NODE
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
