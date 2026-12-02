@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../nvidia-worker.mjs';
+
+const APP_ORIGIN = 'https://jondristark217-source.github.io';
+const SERVER_KEY = 'server-side-nvidia-secret';
+const MODEL = 'moonshotai/kimi-k2.6';
+
+function makeEnv(overrides = {}) {
+  return {
+    NVIDIA_API_KEY: SERVER_KEY,
+    CAKRA_ALLOWED_ORIGIN: APP_ORIGIN,
+    NVIDIA_ALLOWED_MODELS: MODEL + ',meta/llama-3.3-70b-instruct',
+    CAKRA_NIM_RATE_LIMITER: { limit: async ({ key }) => ({ success: true, key }) },
+    ...overrides,
+  };
+}
+
+function request(path, { method = 'GET', body, origin = APP_ORIGIN, headers = {} } = {}) {
+  return new Request('https://cakra-nim.example.workers.dev' + path, {
+    method,
+    headers: {
+      ...(origin ? { Origin: origin } : {}),
+      'CF-Connecting-IP': '203.0.113.10',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
+    },
+    body,
+  });
+}
+
+let originalFetch;
+let upstreamCalls;
+
+test.beforeEach(() => {
+  originalFetch = globalThis.fetch;
+  upstreamCalls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    upstreamCalls.push({ url: String(url), init });
+    if (String(url).endsWith('/v1/models')) {
+      return new Response(JSON.stringify({ data: [{ id: MODEL }, { id: 'not-allowed-model' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ id: 'nim-response', choices: [{ message: { content: 'ok' } }] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+});
+
+test.afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+test('proxies requests with the server secret without requiring a browser API key', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv());
+  assert.equal(response.status, 200);
+  assert.equal(upstreamCalls.length, 1);
+  assert.equal(new Headers(upstreamCalls[0].init.headers).get('Authorization'), 'Bearer ' + SERVER_KEY);
+});
+
+test('never forwards an Authorization header supplied by the browser', async () => {
+  const response = await worker.fetch(request('/v1/models', {
+    headers: { Authorization: 'Bearer attacker-controlled-key' },
+  }), makeEnv());
+  assert.equal(response.status, 200);
+  assert.equal(new Headers(upstreamCalls[0].init.headers).get('Authorization'), 'Bearer ' + SERVER_KEY);
+});
+
+test('rejects unapproved origins before contacting NVIDIA', async () => {
+  const response = await worker.fetch(request('/v1/models', { origin: 'https://evil.example' }), makeEnv());
+  assert.equal(response.status, 403);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('fails closed when the server secret or rate limiter is missing', async () => {
+  const noKey = await worker.fetch(request('/v1/models'), makeEnv({ NVIDIA_API_KEY: '' }));
+  assert.equal(noKey.status, 503);
+  const noLimiter = await worker.fetch(request('/v1/models'), makeEnv({ CAKRA_NIM_RATE_LIMITER: undefined }));
+  assert.equal(noLimiter.status, 503);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('enforces the per-IP rate limiter', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv({
+    CAKRA_NIM_RATE_LIMITER: { limit: async () => ({ success: false }) },
+  }));
+  assert.equal(response.status, 429);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('allows only the documented path and method combinations', async () => {
+  const unknown = await worker.fetch(request('/v1/private'), makeEnv());
+  const wrongMethod = await worker.fetch(request('/v1/chat/completions'), makeEnv());
+  assert.equal(unknown.status, 404);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('rejects requests over 1 MiB before proxying', async () => {
+  const body = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'x'.repeat(1_048_600) }] });
+  const response = await worker.fetch(request('/v1/chat/completions', { method: 'POST', body }), makeEnv());
+  assert.equal(response.status, 413);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('rejects models outside the configured allowlist', async () => {
+  const response = await worker.fetch(request('/v1/chat/completions', {
+    method: 'POST',
+    body: JSON.stringify({ model: 'not-allowed-model', messages: [{ role: 'user', content: 'test' }] }),
+  }), makeEnv());
+  assert.equal(response.status, 400);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test('returns an exact CORS allow-origin and prevents shared caching', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv());
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), APP_ORIGIN);
+  assert.equal(response.headers.get('Vary'), 'Origin');
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.notEqual(response.headers.get('Access-Control-Allow-Origin'), '*');
+});
+
+test('filters the model catalog to models allowed by the Worker', async () => {
+  const response = await worker.fetch(request('/v1/models'), makeEnv());
+  const data = await response.json();
+  assert.deepEqual(data.data.map(item => item.id), [MODEL]);
+});
+
+test('supports NVIDIA asynchronous status polling without client credentials', async () => {
+  const response = await worker.fetch(request('/v1/status/request-123'), makeEnv());
+  assert.equal(response.status, 200);
+  assert.equal(upstreamCalls[0].url, 'https://integrate.api.nvidia.com/v1/status/request-123');
+  assert.equal(new Headers(upstreamCalls[0].init.headers).get('Authorization'), 'Bearer ' + SERVER_KEY);
+});
