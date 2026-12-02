@@ -479,7 +479,7 @@ try{
 }catch(e){}
 legacyNimCredentialDetected=legacyNimCredentialDetected||!!storeGet('cakra_gt');
 nimConfig.proxy=String(nimConfig.proxy||storeGet(GW_KEY)||'');
-try{if(nimConfig.proxy&&location.hostname.endsWith('.github.io')&&new URL(nimConfig.proxy).origin===location.origin){nimConfig.proxy='';storeRemove(GW_KEY)}}catch(e){}
+try{if(nimConfig.proxy){const legacyUrl=new URL(nimConfig.proxy);if(legacyUrl.origin===location.origin||legacyUrl.hostname==='integrate.api.nvidia.com'){nimConfig.proxy='';storeRemove(GW_KEY)}}}catch(e){}
 nimConfig.quick=String(nimConfig.quick||'meta/llama-3.3-70b-instruct');
 nimConfig.default=String(nimConfig.default||'moonshotai/kimi-k2.6');
 nimConfig.complex=String(nimConfig.complex||'moonshotai/kimi-k2.6');
@@ -859,6 +859,7 @@ function nimBaseUrl(){
  if(!raw)throw new Error('URL Cloudflare Worker NVIDIA NIM belum diatur. API key hanya boleh berada di Worker Secret.');
  let url;
  try{url=new URL(raw)}catch(e){throw new Error('URL Worker NVIDIA NIM tidak valid.')}
+ if(url.hostname==='integrate.api.nvidia.com')throw new Error('Gunakan URL Cloudflare Worker, bukan endpoint langsung NVIDIA.');
  if(!['https:','http:'].includes(url.protocol)||(url.protocol==='http:'&&!['localhost','127.0.0.1'].includes(url.hostname))||url.username||url.password||url.search||url.hash)throw new Error('URL Worker wajib HTTPS tanpa kredensial, query, atau fragment.');
  return url.toString().replace(/\/+$/,'');
 }
