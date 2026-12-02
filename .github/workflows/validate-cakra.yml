@@ -101,5 +101,8 @@ jobs:
           NODE
           node --check /tmp/cakra-openai-worker.mjs
 
+      - name: Run persistence regression tests
+        run: node --test tests/*.test.mjs
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
