@@ -1432,7 +1432,7 @@ const OFFICE_PEOPLE=[
  {key:'report',name:'Nadi',role:'Analis laporan',station:'INTELLIGENCE',shirt:0x55c9a1,skin:0xc88f70,hair:0x242a35,x:-8,z:5,yaw:2.35,accent:0x62e8c2}
 ];
 let office={started:false,loading:false,renderer:null,scene:null,camera:null,raf:0,observer:null,controlsAbort:null,contextAbort:null,people:[],studioPeople:[],clock:null,theta:.72,phi:1.16,radius:27,target:null,lastActive:0,full:false,theme:null,selected:null,focus:'office',quality:null,cameraGoal:null,overviewRadius:27,lastFrameAt:0,fpsStamp:0,fpsFrames:0,fps:0,hologram:null,userZoom:false};
-function officeStatus(function officeStatus(key,status){
+function officeStatus(key,status){
  const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);
  if(!p){office.pendingStatus=office.pendingStatus||{};office.pendingStatus[key]=status;return}
  p.status=status;
@@ -1442,7 +1442,7 @@ function officeStatus(function officeStatus(key,status){
  const statusNode=$('campusStatusText');
  if(statusNode){const words={run:'sedang mengerjakan misi',ok:'menyelesaikan tahap',fail:'memerlukan perhatian',warn:'menemukan catatan'};statusNode.textContent=status==='idle'?'Semua stasiun siap menerima misi.':p.data.name+' '+(words[status]||'memperbarui status')+'.'}
 }
-function officeSay(function officeSay(key,message,kind='real'){office.pendingSpeech=office.pendingSpeech||{};office.pendingSpeech[key]={message:String(message||'').slice(0,180),kind,expires:Date.now()+5500};const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);if(!p)return;const layer=$('officeBubbles');if(!layer)return;let bubble=layer.querySelector('[data-agent-bubble="'+key+'"]');if(!bubble){bubble=document.createElement('div');bubble.className='ofb';bubble.dataset.agentBubble=key;const who=document.createElement('strong');who.textContent=p.data.name;bubble.append(who,document.createTextNode(''));layer.append(bubble)}bubble.dataset.kind=kind;bubble.classList.toggle('banter',kind==='banter');bubble.lastChild.textContent=String(message||'').slice(0,180);bubble.dataset.expires=String(Date.now()+5500);bubble.hidden=false;office.bubbles=office.bubbles||{};office.bubbles[key]=bubble;}
+function officeSay(key,message,kind='real'){office.pendingSpeech=office.pendingSpeech||{};office.pendingSpeech[key]={message:String(message||'').slice(0,180),kind,expires:Date.now()+5500};const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);if(!p)return;const layer=$('officeBubbles');if(!layer)return;let bubble=layer.querySelector('[data-agent-bubble="'+key+'"]');if(!bubble){bubble=document.createElement('div');bubble.className='ofb';bubble.dataset.agentBubble=key;const who=document.createElement('strong');who.textContent=p.data.name;bubble.append(who,document.createTextNode(''));layer.append(bubble)}bubble.dataset.kind=kind;bubble.classList.toggle('banter',kind==='banter');bubble.lastChild.textContent=String(message||'').slice(0,180);bubble.dataset.expires=String(Date.now()+5500);bubble.hidden=false;office.bubbles=office.bubbles||{};office.bubbles[key]=bubble;}
 function officeReleaseScene({loseContext=true,replaceCanvas=true,keepContextHandlers=false}={}){if(office.raf)cancelAnimationFrame(office.raf);office.raf=0;if(office.observer){office.observer.disconnect();office.observer=null}office.controlsAbort?.abort();office.controlsAbort=null;if(!keepContextHandlers){office.contextAbort?.abort();office.contextAbort=null}const scene=office.scene;if(scene?.traverse){const materials=new Set(),geometries=new Set(),textures=new Set();scene.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);const list=Array.isArray(obj.material)?obj.material:(obj.material?[obj.material]:[]);list.forEach(mat=>{materials.add(mat);Object.values(mat).forEach(value=>{if(value&&value.isTexture)textures.add(value)})})});textures.forEach(x=>x.dispose?.());geometries.forEach(x=>x.dispose?.());materials.forEach(x=>x.dispose?.());scene.clear?.()}const renderer=office.renderer;if(renderer){renderer.renderLists?.dispose?.();renderer.dispose?.();if(loseContext)renderer.forceContextLoss?.()}$('officeBubbles')?.replaceChildren();office.bubbles={};office.people=[];office.studioPeople=[];office.renderer=null;office.scene=null;office.camera=null;office.clock=null;office.started=false;office.fallback=false;$('office2dFallback')?.remove();if($('officeCanvas'))$('officeCanvas').style.display='';if(replaceCanvas){const oldCanvas=$('officeCanvas');if(oldCanvas?.parentNode){const fresh=oldCanvas.cloneNode(false);oldCanvas.replaceWith(fresh)}}}
 function officeDispose(){officeReleaseScene({loseContext:true,replaceCanvas:true,keepContextHandlers:false})}
 function officeAttachContextHandlers(canvas){office.contextAbort?.abort();office.contextAbort=new AbortController();canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();office.loading=true;officeReleaseScene({loseContext:false,replaceCanvas:false,keepContextHandlers:true});$('officeLoading').textContent='Konteks WebGL terputus. Browser sedang memulihkan kantor…';$('officeLoading').classList.remove('hidden')},{signal:office.contextAbort.signal});canvas.addEventListener('webglcontextrestored',()=>{office.contextAbort?.abort();office.contextAbort=null;office.loading=false;$('officeLoading').textContent='Membangun ulang kantor 3D…';$('officeLoading').classList.remove('hidden');officeVisibility()},{signal:office.contextAbort.signal,once:true})}
@@ -1451,7 +1451,7 @@ function officeBox(scene,x,y,z,w,h,d,color){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),officeMat(color));
  mesh.position.set(x,y,z);mesh.castShadow=!!office.quality?.shadows;mesh.receiveShadow=!!office.quality?.shadows;scene.add(mesh);return mesh;
 }
-function officeMakePerson(function officeMakePerson(scene,d){
+function officeMakePerson(scene,d){
  const root=new THREE.Group();root.position.set(d.x,0,d.z);root.rotation.y=Number(d.yaw||0);scene.add(root);
  const makeMat=(color,roughness=.72)=>new THREE.MeshStandardMaterial({color,roughness,metalness:.04});
  const skin=makeMat(d.skin),shirt=makeMat(d.shirt),hair=makeMat(d.hair),dark=makeMat(0x152538),trim=makeMat(d.accent||0x45c9ff);
@@ -1483,7 +1483,7 @@ function officeMakePerson(function officeMakePerson(scene,d){
  return {data:d,root,head,arms,legs,ring,dot,status:'idle',screen,phase:Math.random()*6};
 }
 
-const STUDIO_BUILDINGS=const STUDIO_BUILDINGS=[
+const STUDIO_BUILDINGS=[
  {key:'image',name:'STUDIO VISUAL',x:-14,z:-11,color:0x2fa58f},
  {key:'video',name:'STUDIO VIDEO',x:14,z:-11,color:0xc98a2b},
  {key:'goal',name:'RUANG STRATEGI',x:-14,z:11,color:0x7a5bd1},
@@ -1589,7 +1589,7 @@ function officeBuildStudioCampus(){
  office.studioPeople=STUDIO_PEOPLE.map(d=>officeMakePerson(office.scene,{...d}));
  office.studioPeople.forEach(p=>{const status=office.pendingStatus?.[p.data.key];if(status)officeStatus(p.data.key,status)});
 }
-function officeFocus(function officeFocus(which='office'){
+function officeFocus(which='office'){
  office.focus=which;
  const targetMap={
   office:[0,.25,0],campus:[0,.25,0],
@@ -1608,7 +1608,7 @@ function officeFocus(function officeFocus(which='office'){
  const label=which==='office'||which==='campus'?'Living Campus':which==='image'?'Studio Visual':which==='video'?'Studio Video':which==='goal'?'Ruang Strategi':which==='lab'?'Lab Inovasi':(OFFICE_PEOPLE.find(person=>person.key===which)?.name||'Kampus');
  const caption=$('office3dCaption');if(caption)caption.textContent='Cakra · '+label;
 }
-let officeStageObserver=let officeStageObserver=null;
+let officeStageObserver=null;
 function officeQualityTier(){
  const mobile=!!window.matchMedia?.('(max-width:720px)').matches;
  const memory=Number(navigator.deviceMemory)||4,cores=Number(navigator.hardwareConcurrency)||4;
@@ -1622,7 +1622,7 @@ function officeResize(){
  office.camera.aspect=w/h;office.camera.fov=portrait?62:49;office.camera.updateProjectionMatrix();
  if(office.focus==='office'||office.focus==='campus'){office.overviewRadius=portrait?39:27;if(!office.userZoom)office.radius=office.overviewRadius}
 }
-function officeObserveStage(function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
+function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
 function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
  const stage=$('office3dStage'),officeNode=$('office3d'),rect=stage?.getBoundingClientRect?.();const target=rect&&rect.width>2&&rect.height>2?stage:officeNode;if(!target)return;
  $('office2dFallback')?.remove();
@@ -1796,7 +1796,7 @@ function officeAnimate(){
   const fps=$('campusFps');if(fps)fps.textContent=office.fps+' FPS';
  }
 }
-function officeVisibility(){function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!document.hidden&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback)return;if(!office.started)officeInit();else{officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
+function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!document.hidden&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback)return;if(!office.started)officeInit();else{officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
 $('officeLarge').addEventListener('click',()=>{const large=$('office3d').classList.toggle('large');office.radius=large?15:(office.overviewRadius||27);office.userZoom=true;$('officeLarge').textContent=large?'Normal':'Besar';setTimeout(officeResize,180)});
 $('officeClose').addEventListener('click',async()=>{const officeNode=$('office3d');if(document.fullscreenElement===officeNode){try{await document.exitFullscreen()}catch(e){}}const closed=officeNode.classList.toggle('closed');$('officeClose').textContent=closed?'Buka':'Tutup';$('officeClose').setAttribute('aria-label',closed?'Buka kantor 3D':'Tutup kantor 3D');officeVisibility()});$('officeFullscreen').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await $('office3d').requestFullscreen();else await document.exitFullscreen()}catch(e){toast('Layar penuh tidak didukung browser ini.','error')}});
 document.addEventListener('visibilitychange',officeVisibility);document.addEventListener('fullscreenchange',()=>{$('officeFullscreen').setAttribute('aria-label',document.fullscreenElement===$('office3d')?'Keluar dari layar penuh':'Masuk ke layar penuh');officeVisibility()});
