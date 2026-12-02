@@ -252,3 +252,11 @@ test('NIM settings template interpolates saved values and checkbox state', async
   assert.match(template, /\$\{nimConfig\.active\?'checked':''\}/);
   assert.doesNotMatch(template, /\\\$\{/);
 });
+
+test('3D office fallback renders on the office container when the stage has zero size', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /const target=rect&&rect\.width>2&&rect\.height>2\?stage:officeNode/);
+  assert.match(html, /target\.append\(holder\)/);
+  assert.match(html, /Ukuran stage 3D tidak tersedia\. Mode visual alternatif aktif\./);
+});
