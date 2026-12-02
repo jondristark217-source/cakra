@@ -108,13 +108,13 @@ jobs:
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
           const html = fs.readFileSync('index.html', 'utf8');
-          const rules = [...html.matchAll(/\\.mission-panel\\s*\\{([^}]*)\\}/g)];
+          const rules = [...html.matchAll(/\.mission-panel\s*\{([^}]*)\}/g)];
           const rule = rules.at(-1)?.[1] || '';
-          assert.match(rule, /position\\s*:\\s*absolute\\s*;/,
+          assert.match(rule, /position\s*:\s*absolute\s*;/,
             'mission panel must remain absolutely positioned inside the workspace');
-          assert.match(rule, /inset\\s*:\\s*0\\s*;/,
+          assert.match(rule, /inset\s*:\s*0\s*;/,
             'mission panel must fill the workspace so overlays and the WebGL stage receive dimensions');
-          assert.doesNotMatch(rule, /position\\s*:\\s*relative\\s*;/,
+          assert.doesNotMatch(rule, /position\s*:\s*relative\s*;/,
             'regression: relative mission panel collapses the absolute-only UI');
           console.log('Mission panel layout regression check passed');
           NODE
