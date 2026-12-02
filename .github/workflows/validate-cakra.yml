@@ -287,7 +287,7 @@ jobs:
           );
           assert.equal(catalogContext.validate(
             ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.2-astra'], config
-          ).length, 3, 'a complete catalog must validate all three model tiers');
+          ), 3, 'a complete catalog must validate all three model tiers');
 
           const persistStart = source.indexOf('function persist(){');
           const persistEnd = source.indexOf('\nfunction scheduleSave()', persistStart);
