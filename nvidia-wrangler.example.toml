@@ -1,0 +1,15 @@
+name = "cakra-nim-proxy"
+main = "nvidia-worker.mjs"
+compatibility_date = "2026-12-02"
+
+[vars]
+CAKRA_ALLOWED_ORIGIN = "https://jondristark217-source.github.io"
+NVIDIA_ALLOWED_MODELS = "meta/llama-3.3-70b-instruct,moonshotai/kimi-k2.6,deepseek-ai/deepseek-v4-pro"
+
+[[ratelimits]]
+name = "CAKRA_NIM_RATE_LIMITER"
+namespace_id = "1002" # Ganti dengan namespace ID unik pada akun Cloudflare Anda.
+
+[ratelimits.simple]
+limit = 60
+period = 60
