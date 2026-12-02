@@ -246,6 +246,51 @@ button.icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
 .console-input{min-height:36px}
 .agent-ask-row input{min-height:44px}
 @media(prefers-reduced-transparency:reduce){.popover,.bottom-nav,.sheet{backdrop-filter:none!important}}
+
+/* Cakra Living Campus — floating HUD and responsive glass controls */
+.office3d-stage{isolation:isolate;background:radial-gradient(ellipse at 50% 46%,rgba(20,105,180,.16),transparent 54%),linear-gradient(180deg,#101a32 0%,#101b2a 55%,#0a1421 100%)}
+#officeCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.campus-overlay{position:absolute;inset:0;z-index:8;pointer-events:none;color:#eef6ff;font-family:var(--sans)}
+.campus-hud-card{position:absolute;pointer-events:auto;border:1px solid rgba(117,174,235,.25);border-radius:16px;background:linear-gradient(145deg,rgba(12,28,51,.87),rgba(14,25,44,.67));box-shadow:0 12px 36px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%)}
+.campus-status-card{top:calc(var(--safe-t) + 116px);left:16px;width:206px;padding:13px 14px}
+.campus-eyebrow{display:block;color:#83b9ef;font:600 9px var(--mono);letter-spacing:.9px}
+.campus-status-card>strong{display:block;margin-top:6px;font:700 16px var(--head);letter-spacing:-.45px}
+.campus-stat-line{display:flex;align-items:center;gap:8px;margin-top:9px}
+.campus-stat-line b{font:700 23px var(--head);color:#67d8ff}
+.campus-stat-line span{font-size:10px;color:#bfd0e2}
+.campus-status-card p{margin:7px 0 0;color:#9fb3c9;font-size:10px;line-height:1.45}
+.campus-zone-card{top:calc(var(--safe-t) + 116px);right:16px;width:184px;padding:12px}
+.campus-zone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}
+.campus-zone-grid button{min-height:32px;padding:0 8px;border:1px solid rgba(133,177,225,.17);border-radius:9px;background:rgba(31,55,82,.68);color:#bed0e5;font:600 10px var(--sans);cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .18s}
+.campus-zone-grid button:hover{border-color:rgba(74,190,255,.7);color:#fff;transform:translateY(-1px)}
+.campus-zone-grid button.active{border-color:rgba(73,174,255,.72);background:linear-gradient(135deg,rgba(27,119,219,.48),rgba(111,76,226,.34));color:#fff;box-shadow:0 0 18px rgba(49,142,255,.16)}
+.campus-zone-grid button:first-child{grid-column:1/-1}
+.campus-hud-pill{position:absolute;right:16px;bottom:calc(var(--safe-b) + 88px);display:flex;align-items:center;gap:7px;min-height:32px;padding:0 11px;border:1px solid rgba(117,174,235,.25);border-radius:999px;background:rgba(10,25,44,.78);color:#c4d8ed;font:10px var(--mono);box-shadow:0 8px 24px rgba(0,0,0,.18);backdrop-filter:blur(16px);pointer-events:none}
+.campus-live-dot{width:7px;height:7px;border-radius:50%;background:#4de4a0;box-shadow:0 0 10px rgba(77,228,160,.75)}
+.campus-hud-separator{color:#607d9d}
+.campus-hud-pill #campusFps{color:#75dcff;font-weight:700}
+.office3d-info{z-index:9}
+@media(max-width:720px){
+ .campus-status-card{top:calc(var(--safe-t) + 112px);left:8px;width:min(144px,40vw);padding:9px 10px;border-radius:13px}
+ .campus-status-card>strong{font-size:12px;margin-top:4px}
+ .campus-eyebrow{font-size:8px;letter-spacing:.45px}
+ .campus-stat-line{gap:6px;margin-top:6px}
+ .campus-stat-line b{font-size:18px}
+ .campus-stat-line span{font-size:9px}
+ .campus-status-card p{font-size:9px;line-height:1.35;margin-top:5px}
+ .campus-zone-card{top:calc(var(--safe-t) + 112px);right:8px;width:min(148px,42vw);padding:8px;border-radius:13px}
+ .campus-zone-grid{gap:4px;margin-top:6px}
+ .campus-zone-grid button{min-height:29px;padding:0 4px;font-size:9px;border-radius:8px}
+ .campus-hud-pill{right:8px;bottom:calc(var(--safe-b) + 80px);min-height:27px;padding:0 8px;gap:5px;font-size:8px}
+}
+@media(max-width:380px){
+ .campus-status-card{width:132px}
+ .campus-zone-card{width:136px}
+}
+@media(prefers-reduced-motion:reduce){
+ .campus-zone-grid button{transition:none}
+}
+
 </style>
 </head>
 <body>
@@ -270,8 +315,37 @@ button.icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
   <section class="panel mission-panel active" id="panel-mission" aria-label="Misi">
     <section class="office3d" id="office3d" aria-label="Kantor agen tiga dimensi">
       <div class="office3d-head"><div><span class="section-kicker">CAKRA · RUANG KERJA</span><strong id="office3dCaption">Kantor para agen</strong></div><div class="office3d-actions"><button class="btn" id="officeLarge">Besar</button><button class="btn" id="officeFullscreen">Layar penuh</button><button class="btn btn-quiet" id="officeClose">Tutup</button></div></div>
-      <div class="office3d-stage" id="office3dStage"><canvas id="officeCanvas" aria-label="Visualisasi kantor 3D dan enam agen"></canvas><div class="office3d-loading" id="officeLoading">Menyiapkan kantor 3D…</div><div class="office3d-info" id="officeInfo" hidden></div><div class="office-bubbles" id="officeBubbles" aria-hidden="true"></div></div>
-      <div class="office3d-foot">Geser untuk mengorbit · Gulir untuk zoom · Ketuk agen untuk fokus · Ketuk dua kali untuk reset</div>
+      <div class="office3d-stage" id="office3dStage">
+        <canvas id="officeCanvas" aria-label="Visualisasi 3D Cakra Living Campus dengan enam agen utama dan empat distrik studio"></canvas>
+        <div class="office3d-loading" id="officeLoading">Menyiapkan kampus 3D…</div>
+        <div class="office3d-info" id="officeInfo" hidden></div>
+        <div class="office-bubbles" id="officeBubbles" aria-hidden="true"></div>
+        <div class="campus-overlay" id="campusOverlay" aria-label="Informasi kampus Cakra">
+          <section class="campus-hud-card campus-status-card" aria-live="polite">
+            <span class="campus-eyebrow">CAKRA · LIVING CAMPUS</span>
+            <strong>AI Headquarters</strong>
+            <div class="campus-stat-line"><b>06</b><span>Agen inti terhubung</span></div>
+            <p id="campusStatusText">Semua stasiun siap menerima misi.</p>
+          </section>
+          <nav class="campus-hud-card campus-zone-card" aria-label="Jelajahi kampus Cakra">
+            <span class="campus-eyebrow">JELAJAHI DISTRIK</span>
+            <div class="campus-zone-grid">
+              <button type="button" class="active" data-office-focus="office">Kampus</button>
+              <button type="button" data-office-focus="image">Visual</button>
+              <button type="button" data-office-focus="video">Video</button>
+              <button type="button" data-office-focus="goal">Strategi</button>
+              <button type="button" data-office-focus="lab">Lab</button>
+            </div>
+          </nav>
+          <div class="campus-hud-pill" id="campusPerformance" aria-live="polite">
+            <span class="campus-live-dot"></span>
+            <span id="campusQualityText">GPU adaptif</span>
+            <span class="campus-hud-separator">·</span>
+            <span id="campusFps">-- FPS</span>
+          </div>
+        </div>
+      </div>
+      <div class="office3d-foot">Geser untuk mengorbit · Cubit atau gulir untuk zoom · Ketuk agen untuk fokus · Ketuk dua kali untuk kembali ke kampus</div>
     </section>
     <div class="mission-card">
       <div class="mission-orbit"><svg viewBox="0 0 60 60" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-width="2.2"><circle cx="30" cy="30" r="9"/><circle cx="30" cy="30" r="21" opacity=".35"/><path d="M30 3v12M30 45v12M3 30h12M45 30h12M11 11l9 9M40 40l9 9M49 11l-9 9M20 40l-9 9"/></g><circle cx="30" cy="30" r="3" fill="var(--accent)"/></svg></div>
@@ -1350,44 +1424,205 @@ function initPersonalTerminal(){renderTerminal();$('terminalForm').addEventListe
 
 // Tahap 5: Three.js r128 dimuat malas; renderer hidup hanya saat panel terlihat.
 const OFFICE_PEOPLE=[
- {key:'architect',name:'Bima',role:'Arsitek',shirt:0x5b8fb9,skin:0xc98f68,hair:0x293342,x:-4.2,z:-1.8},
- {key:'builder',name:'Laras',role:'Pembangun',shirt:0x1a8caa,skin:0xe0ad83,hair:0x49352b,x:-1.5,z:-1.8},
- {key:'tester',name:'Raka',role:'Penguji',shirt:0xc4a265,skin:0xb77c5a,hair:0x28231f,x:1.5,z:-1.8},
- {key:'guardian',name:'Danu',role:'Penjaga',shirt:0xf0c94e,skin:0x9d694e,hair:0x202b35,x:4.2,z:-1.8},
- {key:'release',name:'Sekar',role:'Perilis',shirt:0x3c7a4a,skin:0xe2b18c,hair:0x392b28,x:-1.5,z:2.1},
- {key:'report',name:'Nadi',role:'Laporan',shirt:0x66d9a0,skin:0xc88f70,hair:0x242a35,x:1.5,z:2.1}
+ {key:'architect',name:'Bima',role:'Arsitek sistem',station:'STRATEGI',shirt:0x4c89c8,skin:0xc98f68,hair:0x293342,x:-8,z:-5,yaw:.72,accent:0x39b9ff},
+ {key:'builder',name:'Laras',role:'Pembangun',station:'WORKSHOP',shirt:0x1a9fbd,skin:0xe0ad83,hair:0x49352b,x:0,z:-9,yaw:0,accent:0x43d7ff},
+ {key:'tester',name:'Raka',role:'Penguji',station:'QUALITY LAB',shirt:0xc4a265,skin:0xb77c5a,hair:0x28231f,x:8,z:-5,yaw:-.72,accent:0xffc66d},
+ {key:'guardian',name:'Danu',role:'Penjaga',station:'SECURITY',shirt:0xe0b84d,skin:0x9d694e,hair:0x202b35,x:8,z:5,yaw:-2.35,accent:0xffd45f},
+ {key:'release',name:'Sekar',role:'Perilis',station:'RELEASE',shirt:0x3c9b68,skin:0xe2b18c,hair:0x392b28,x:0,z:9,yaw:Math.PI,accent:0x50e5a2},
+ {key:'report',name:'Nadi',role:'Analis laporan',station:'INTELLIGENCE',shirt:0x55c9a1,skin:0xc88f70,hair:0x242a35,x:-8,z:5,yaw:2.35,accent:0x62e8c2}
 ];
-let office={started:false,loading:false,renderer:null,scene:null,camera:null,raf:0,observer:null,controlsAbort:null,contextAbort:null,people:[],studioPeople:[],clock:null,theta:.72,phi:1.12,radius:12,target:null,lastActive:0,full:false,theme:null,selected:null,focus:'office'};
-function officeStatus(key,status){const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);if(!p){office.pendingStatus=office.pendingStatus||{};office.pendingStatus[key]=status;return}p.status=status;p.ring.material.color.set(status==='run'?0x66d9a0:status==='ok'?0x3fae7c:status==='fail'?0xff7a85:status==='warn'?0xf0c94e:0x566579);p.dot.material.color.copy(p.ring.material.color);}
-function officeSay(key,message,kind='real'){office.pendingSpeech=office.pendingSpeech||{};office.pendingSpeech[key]={message:String(message||'').slice(0,180),kind,expires:Date.now()+5500};const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);if(!p)return;const layer=$('officeBubbles');if(!layer)return;let bubble=layer.querySelector('[data-agent-bubble="'+key+'"]');if(!bubble){bubble=document.createElement('div');bubble.className='ofb';bubble.dataset.agentBubble=key;const who=document.createElement('strong');who.textContent=p.data.name;bubble.append(who,document.createTextNode(''));layer.append(bubble)}bubble.dataset.kind=kind;bubble.classList.toggle('banter',kind==='banter');bubble.lastChild.textContent=String(message||'').slice(0,180);bubble.dataset.expires=String(Date.now()+5500);bubble.hidden=false;office.bubbles=office.bubbles||{};office.bubbles[key]=bubble;}
+let office={started:false,loading:false,renderer:null,scene:null,camera:null,raf:0,observer:null,controlsAbort:null,contextAbort:null,people:[],studioPeople:[],clock:null,theta:.72,phi:1.16,radius:27,target:null,lastActive:0,full:false,theme:null,selected:null,focus:'office',quality:null,cameraGoal:null,overviewRadius:27,lastFrameAt:0,fpsStamp:0,fpsFrames:0,fps:0,hologram:null,userZoom:false};
+function officeStatus(function officeStatus(key,status){
+ const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);
+ if(!p){office.pendingStatus=office.pendingStatus||{};office.pendingStatus[key]=status;return}
+ p.status=status;
+ const color=status==='run'?0x64e4ff:status==='ok'?0x49dfa0:status==='fail'?0xff7188:status==='warn'?0xffc85c:0x667d98;
+ p.ring.material.color.set(color);p.dot.material.color.copy(p.ring.material.color);
+ if(p.screen?.material){p.screen.material.emissive.setHex(color);p.screen.material.emissiveIntensity=status==='run'?.75:status==='fail'?.55:.24}
+ const statusNode=$('campusStatusText');
+ if(statusNode){const words={run:'sedang mengerjakan misi',ok:'menyelesaikan tahap',fail:'memerlukan perhatian',warn:'menemukan catatan'};statusNode.textContent=status==='idle'?'Semua stasiun siap menerima misi.':p.data.name+' '+(words[status]||'memperbarui status')+'.'}
+}
+function officeSay(function officeSay(key,message,kind='real'){office.pendingSpeech=office.pendingSpeech||{};office.pendingSpeech[key]={message:String(message||'').slice(0,180),kind,expires:Date.now()+5500};const p=[...office.people,...(office.studioPeople||[])].find(x=>x.data.key===key);if(!p)return;const layer=$('officeBubbles');if(!layer)return;let bubble=layer.querySelector('[data-agent-bubble="'+key+'"]');if(!bubble){bubble=document.createElement('div');bubble.className='ofb';bubble.dataset.agentBubble=key;const who=document.createElement('strong');who.textContent=p.data.name;bubble.append(who,document.createTextNode(''));layer.append(bubble)}bubble.dataset.kind=kind;bubble.classList.toggle('banter',kind==='banter');bubble.lastChild.textContent=String(message||'').slice(0,180);bubble.dataset.expires=String(Date.now()+5500);bubble.hidden=false;office.bubbles=office.bubbles||{};office.bubbles[key]=bubble;}
 function officeReleaseScene({loseContext=true,replaceCanvas=true,keepContextHandlers=false}={}){if(office.raf)cancelAnimationFrame(office.raf);office.raf=0;if(office.observer){office.observer.disconnect();office.observer=null}office.controlsAbort?.abort();office.controlsAbort=null;if(!keepContextHandlers){office.contextAbort?.abort();office.contextAbort=null}const scene=office.scene;if(scene?.traverse){const materials=new Set(),geometries=new Set(),textures=new Set();scene.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);const list=Array.isArray(obj.material)?obj.material:(obj.material?[obj.material]:[]);list.forEach(mat=>{materials.add(mat);Object.values(mat).forEach(value=>{if(value&&value.isTexture)textures.add(value)})})});textures.forEach(x=>x.dispose?.());geometries.forEach(x=>x.dispose?.());materials.forEach(x=>x.dispose?.());scene.clear?.()}const renderer=office.renderer;if(renderer){renderer.renderLists?.dispose?.();renderer.dispose?.();if(loseContext)renderer.forceContextLoss?.()}$('officeBubbles')?.replaceChildren();office.bubbles={};office.people=[];office.studioPeople=[];office.renderer=null;office.scene=null;office.camera=null;office.clock=null;office.started=false;office.fallback=false;$('office2dFallback')?.remove();if($('officeCanvas'))$('officeCanvas').style.display='';if(replaceCanvas){const oldCanvas=$('officeCanvas');if(oldCanvas?.parentNode){const fresh=oldCanvas.cloneNode(false);oldCanvas.replaceWith(fresh)}}}
 function officeDispose(){officeReleaseScene({loseContext:true,replaceCanvas:true,keepContextHandlers:false})}
 function officeAttachContextHandlers(canvas){office.contextAbort?.abort();office.contextAbort=new AbortController();canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();office.loading=true;officeReleaseScene({loseContext:false,replaceCanvas:false,keepContextHandlers:true});$('officeLoading').textContent='Konteks WebGL terputus. Browser sedang memulihkan kantor…';$('officeLoading').classList.remove('hidden')},{signal:office.contextAbort.signal});canvas.addEventListener('webglcontextrestored',()=>{office.contextAbort?.abort();office.contextAbort=null;office.loading=false;$('officeLoading').textContent='Membangun ulang kantor 3D…';$('officeLoading').classList.remove('hidden');officeVisibility()},{signal:office.contextAbort.signal,once:true})}
 function officeMat(color,roughness=.8){return new THREE.MeshStandardMaterial({color,roughness})}
-function officeBox(scene,x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),officeMat(color));m.position.set(x,y,z);scene.add(m);return m}
-function officeMakePerson(scene,d){const root=new THREE.Group();root.position.set(d.x,0,d.z);scene.add(root);const skin=officeMat(d.skin),shirt=officeMat(d.shirt),hair=officeMat(d.hair),dark=officeMat(0x263346);const torso=new THREE.Mesh(new THREE.CylinderGeometry(.32,.4,.9,12),shirt);torso.position.y=1.05;root.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),skin);head.position.y=1.72;root.add(head);const cap=new THREE.Mesh(new THREE.SphereGeometry(.3,16,8,0,Math.PI*2,0,Math.PI/2),hair);cap.position.y=1.82;root.add(cap);const armGeo=new THREE.CylinderGeometry(.095,.11,.58,8);const arms=[];[-1,1].forEach(side=>{const arm=new THREE.Mesh(armGeo,shirt);arm.position.set(side*.42,1.14,.02);arm.rotation.z=side*-.42;root.add(arm);arms.push(arm)});const legs=new THREE.Mesh(new THREE.BoxGeometry(.48,.55,.3),dark);legs.position.y=.3;root.add(legs);const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.035,6,32),new THREE.MeshBasicMaterial({color:0x566579}));ring.rotation.x=Math.PI/2;ring.position.y=.04;root.add(ring);const dot=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),new THREE.MeshBasicMaterial({color:0x566579}));dot.position.set(0,2.17,0);root.add(dot);const desk=officeBox(scene,d.x,0.68,d.z+.9,1.45,.12,.72,0x79563a);officeBox(scene,d.x,1.1,d.z+.63,.72,.45,.045,0x182d3e);const screen=officeBox(scene,d.x,1.14,d.z+.595,.63,.34,.018,d.shirt);screen.material.emissive.setHex(d.shirt);screen.material.emissiveIntensity=.28;return {data:d,root,head,arms,ring,dot,status:'idle',screen,phase:Math.random()*6};}
+function officeBox(scene,x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),officeMat(color));
+ mesh.position.set(x,y,z);mesh.castShadow=!!office.quality?.shadows;mesh.receiveShadow=!!office.quality?.shadows;scene.add(mesh);return mesh;
+}
+function officeMakePerson(function officeMakePerson(scene,d){
+ const root=new THREE.Group();root.position.set(d.x,0,d.z);root.rotation.y=Number(d.yaw||0);scene.add(root);
+ const makeMat=(color,roughness=.72)=>new THREE.MeshStandardMaterial({color,roughness,metalness:.04});
+ const skin=makeMat(d.skin),shirt=makeMat(d.shirt),hair=makeMat(d.hair),dark=makeMat(0x152538),trim=makeMat(d.accent||0x45c9ff);
+ const add=(geometry,material,x,y,z,options={})=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);if(options.rotation)mesh.rotation.set(...options.rotation);mesh.castShadow=!!office.quality?.shadows;mesh.receiveShadow=!!office.quality?.shadows;root.add(mesh);return mesh};
+ add(new THREE.CylinderGeometry(.34,.41,.88,14),shirt,0,1.04,0);
+ const head=add(new THREE.SphereGeometry(.29,18,14),skin,0,1.72,.015);
+ add(new THREE.SphereGeometry(.305,16,10,0,Math.PI*2,0,Math.PI/2),hair,0,1.84,-.015);
+ add(new THREE.SphereGeometry(.12,12,8),hair,-.19,1.77,.17);
+ add(new THREE.SphereGeometry(.12,12,8),hair,.19,1.77,.17);
+ const eyeWhite=makeMat(0xf4f8ff,.35),eyeDark=makeMat(0x172437,.3);
+ [-1,1].forEach(side=>{add(new THREE.SphereGeometry(.052,10,8),eyeWhite,side*.105,1.73,.255);add(new THREE.SphereGeometry(.025,8,6),eyeDark,side*.105,1.73,.297)});
+ add(new THREE.BoxGeometry(.1,.025,.035),dark,0,1.62,.275);
+ add(new THREE.BoxGeometry(.12,.07,.13),trim,0,1.16,.34);
+ const legs=[];
+ [-1,1].forEach(side=>{const leg=add(new THREE.BoxGeometry(.18,.48,.2),dark,side*.15,.38,0);legs.push(leg);add(new THREE.BoxGeometry(.21,.11,.3),trim,side*.15,.12,.07)});
+ const armGeo=new THREE.CylinderGeometry(.085,.105,.56,9),arms=[];
+ [-1,1].forEach(side=>{const pivot=new THREE.Group();pivot.position.set(side*.4,1.18,.02);root.add(pivot);const arm=new THREE.Mesh(armGeo,shirt);arm.position.y=-.18;arm.rotation.z=side*.28;arm.castShadow=!!office.quality?.shadows;pivot.add(arm);arms.push(pivot)});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,7,36),new THREE.MeshBasicMaterial({color:d.accent||0x667d98}));ring.rotation.x=Math.PI/2;ring.position.y=.065;root.add(ring);
+ const dot=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),new THREE.MeshBasicMaterial({color:d.accent||0x667d98}));dot.position.set(0,2.19,0);root.add(dot);
+ const chairMat=makeMat(0x263d57),deskMat=makeMat(0x405d7a);
+ add(new THREE.BoxGeometry(.72,.13,.58),chairMat,0,.63,-.56);
+ add(new THREE.BoxGeometry(.66,.72,.13),chairMat,0,1.02,-.83);
+ add(new THREE.BoxGeometry(1.52,.13,.76),deskMat,0,.82,.98);
+ [-.62,.62].forEach(side=>[-.24,.24].forEach(depth=>add(new THREE.BoxGeometry(.075,.76,.075),dark,side,.4,.98+depth)));
+ add(new THREE.BoxGeometry(.77,.48,.08),dark,0,1.16,.67);
+ const screen=add(new THREE.BoxGeometry(.69,.38,.018),trim,0,1.17,.715);
+ screen.material.emissive.setHex(d.accent||d.shirt);screen.material.emissiveIntensity=.34;
+ add(new THREE.BoxGeometry(.48,.035,.24),dark,0,.91,1.25);
+ return {data:d,root,head,arms,legs,ring,dot,status:'idle',screen,phase:Math.random()*6};
+}
 
-const STUDIO_BUILDINGS=[{key:'image',name:'STUDIO GAMBAR',x:15,z:-4.5,color:0x2fa58f},{key:'video',name:'STUDIO VIDEO',x:15,z:3.5,color:0xc98a2b},{key:'goal',name:'GEDUNG TUJUAN',x:23,z:-4.5,color:0x7a5bd1},{key:'lab',name:'LAB PEMBAHARU',x:23,z:3.5,color:0xc2553d}];
+const STUDIO_BUILDINGS=const STUDIO_BUILDINGS=[
+ {key:'image',name:'STUDIO VISUAL',x:-14,z:-11,color:0x2fa58f},
+ {key:'video',name:'STUDIO VIDEO',x:14,z:-11,color:0xc98a2b},
+ {key:'goal',name:'RUANG STRATEGI',x:-14,z:11,color:0x7a5bd1},
+ {key:'lab',name:'LAB INOVASI',x:14,z:11,color:0xc2553d}
+];
+const STUDIO_PEOPLE=[
+ {key:'citra',name:'Citra',role:'Sutradara visual',x:-14.6,z:-11.4,shirt:0x2fa58f,skin:0xc98f6b,hair:0x30251f},
+ {key:'warna',name:'Warna',role:'Ilustrator SVG',x:-14,z:-9.8,shirt:0x44b7a1,skin:0xe1b18f,hair:0x372b36},
+ {key:'lensa',name:'Lensa',role:'Penyunting visual',x:-13.4,z:-11.4,shirt:0x187c70,skin:0x9d654d,hair:0x211d1c},
+ {key:'juri',name:'Juri',role:'Penilai visual',x:-14,z:-12.2,shirt:0x7bcabb,skin:0xd6a17e,hair:0x40352d},
+ {key:'alur',name:'Alur',role:'Penulis naskah',x:13.4,z:-11.4,shirt:0xc98a2b,skin:0xc98f6b,hair:0x30251f},
+ {key:'panel',name:'Panel',role:'Storyboard artist',x:14,z:-9.8,shirt:0xe0a84d,skin:0xe1b18f,hair:0x372b36},
+ {key:'gerak',name:'Gerak',role:'Animator',x:14.6,z:-11.4,shirt:0xa96e1f,skin:0x9d654d,hair:0x211d1c},
+ {key:'potong',name:'Potong',role:'Editor timing',x:14,z:-12.2,shirt:0xe8bd75,skin:0xd6a17e,hair:0x40352d},
+ {key:'arah',name:'Arah',role:'Perencana 90 hari',x:-14.6,z:10.6,shirt:0x7a5bd1,skin:0xc98f6b,hair:0x30251f},
+ {key:'lingua',name:'Lingua',role:'Pelatih bahasa',x:-14,z:12.2,shirt:0x9a7fe0,skin:0xe1b18f,hair:0x372b36},
+ {key:'luhur',name:'Luhur',role:'Peninjau etika',x:-13.4,z:10.6,shirt:0x6040b2,skin:0x9d654d,hair:0x211d1c},
+ {key:'rezeki',name:'Rezeki',role:'Strategi penghasilan',x:-14,z:9.8,shirt:0xb6a1ed,skin:0xd6a17e,hair:0x40352d},
+ {key:'ukur',name:'Ukur',role:'Penilai A/B',x:13.4,z:10.6,shirt:0xc2553d,skin:0xc98f6b,hair:0x30251f},
+ {key:'ubah',name:'Ubah',role:'Pembaharu aturan',x:14,z:12.2,shirt:0xe07058,skin:0xe1b18f,hair:0x372b36}
+];'image',name:'STUDIO GAMBAR',x:15,z:-4.5,color:0x2fa58f},{key:'video',name:'STUDIO VIDEO',x:15,z:3.5,color:0xc98a2b},{key:'goal',name:'GEDUNG TUJUAN',x:23,z:-4.5,color:0x7a5bd1},{key:'lab',name:'LAB PEMBAHARU',x:23,z:3.5,color:0xc2553d}];
 const STUDIO_PEOPLE=[
  {key:'citra',name:'Citra',role:'Sutradara visual',x:13.7,z:-4.9,shirt:0x2fa58f,skin:0xc98f6b,hair:0x30251f},{key:'warna',name:'Warna',role:'Ilustrator SVG',x:15,z:-3.3,shirt:0x44b7a1,skin:0xe1b18f,hair:0x372b36},{key:'lensa',name:'Lensa',role:'Penyunting visual',x:16.4,z:-4.9,shirt:0x187c70,skin:0x9d654d,hair:0x211d1c},{key:'juri',name:'Juri',role:'Penilai visual',x:15,z:-5.8,shirt:0x7bcabb,skin:0xd6a17e,hair:0x40352d},
  {key:'alur',name:'Alur',role:'Penulis naskah',x:13.7,z:3.1,shirt:0xc98a2b,skin:0xc98f6b,hair:0x30251f},{key:'panel',name:'Panel',role:'Storyboard artist',x:15,z:4.9,shirt:0xe0a84d,skin:0xe1b18f,hair:0x372b36},{key:'gerak',name:'Gerak',role:'Animator',x:16.4,z:3.1,shirt:0xa96e1f,skin:0x9d654d,hair:0x211d1c},{key:'potong',name:'Potong',role:'Editor timing',x:15,z:2.2,shirt:0xe8bd75,skin:0xd6a17e,hair:0x40352d},
  {key:'arah',name:'Arah',role:'Perencana 90 hari',x:21.7,z:-4.9,shirt:0x7a5bd1,skin:0xc98f6b,hair:0x30251f},{key:'lingua',name:'Lingua',role:'Pelatih bahasa',x:23,z:-3.3,shirt:0x9a7fe0,skin:0xe1b18f,hair:0x372b36},{key:'luhur',name:'Luhur',role:'Peninjau etika',x:24.4,z:-4.9,shirt:0x6040b2,skin:0x9d654d,hair:0x211d1c},{key:'rezeki',name:'Rezeki',role:'Strategi penghasilan',x:23,z:-5.8,shirt:0xb6a1ed,skin:0xd6a17e,hair:0x40352d},
  {key:'ukur',name:'Ukur',role:'Penilai A/B',x:21.7,z:3.1,shirt:0xc2553d,skin:0xc98f6b,hair:0x30251f},{key:'ubah',name:'Ubah',role:'Pembaharu aturan',x:23,z:4.9,shirt:0xe07058,skin:0xe1b18f,hair:0x372b36}
 ];
+function officeMakeSign(text,color=0x59c9ff,width=2.65){
+ const signCanvas=document.createElement('canvas');signCanvas.width=640;signCanvas.height=160;
+ const ctx=signCanvas.getContext('2d');ctx.clearRect(0,0,640,160);
+ ctx.fillStyle='#07172b';ctx.fillRect(0,0,640,160);
+ ctx.strokeStyle='#4fc7ff';ctx.lineWidth=5;ctx.strokeRect(5,5,630,150);
+ ctx.fillStyle='#eaf6ff';ctx.font='700 42px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText(String(text).slice(0,24),320,80);
+ const texture=new THREE.CanvasTexture(signCanvas);texture.encoding=THREE.sRGBEncoding;
+ const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide});
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(width,.62),material);sign.position.y=2.55;return sign;
+}
+function officeBuildCampusCore(){
+ const scene=office.scene,light=document.documentElement.dataset.theme==='light';
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(48,40),officeMat(light?0xc1cfdf:0x14263a));
+ ground.rotation.x=-Math.PI/2;ground.position.y=-.075;ground.receiveShadow=!!office.quality?.shadows;scene.add(ground);
+ const grid=new THREE.GridHelper(48,48,light?0x8aa8c6:0x315675,light?0xaec2d5:0x243d56);grid.position.y=-.055;scene.add(grid);
+ officeBox(scene,0,-.015,0,31,.08,.72,0x254767);
+ officeBox(scene,0,-.01,0,.72,.08,29,0x254767);
+ const plaza=new THREE.Mesh(new THREE.CylinderGeometry(8.35,8.7,.28,64),officeMat(light?0xdce8f4:0x203b57));
+ plaza.position.y=.12;plaza.receiveShadow=!!office.quality?.shadows;scene.add(plaza);
+ const outerRing=new THREE.Mesh(new THREE.TorusGeometry(8.45,.105,8,88),new THREE.MeshBasicMaterial({color:0x31baff}));
+ outerRing.rotation.x=Math.PI/2;outerRing.position.y=.28;scene.add(outerRing);
+ const innerRing=new THREE.Mesh(new THREE.TorusGeometry(5.8,.055,8,72),new THREE.MeshBasicMaterial({color:0x8a73ff}));
+ innerRing.rotation.x=Math.PI/2;innerRing.position.y=.285;scene.add(innerRing);
+ const towerBase=officeBox(scene,0,1.42,-3.7,3.1,2.8,2.4,light?0x91a8c2:0x163d65);
+ towerBase.material.metalness=.38;towerBase.material.roughness=.28;
+ const tower=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.55,5.6,12),new THREE.MeshStandardMaterial({color:light?0x8eb6d9:0x164f86,metalness:.42,roughness:.24,emissive:0x0b4e99,emissiveIntensity:.48}));
+ tower.position.set(0,4.45,-3.7);tower.castShadow=!!office.quality?.shadows;scene.add(tower);
+ [2.1,3.6,5.25,6.75].forEach((y,i)=>{const ring=new THREE.Mesh(new THREE.TorusGeometry(1.55-i*.1,.055,7,40),new THREE.MeshBasicMaterial({color:i%2?0x9c74ff:0x3ed5ff}));ring.rotation.x=Math.PI/2;ring.position.set(0,y,-3.7);scene.add(ring)});
+ const crown=new THREE.Mesh(new THREE.CylinderGeometry(.32,.85,1.1,10),new THREE.MeshBasicMaterial({color:0x65d8ff}));crown.position.set(0,7.65,-3.7);scene.add(crown);
+ const globeMaterial=new THREE.MeshStandardMaterial({color:0x227dcc,emissive:0x0878d7,emissiveIntensity:.55,metalness:.25,roughness:.25,transparent:true,opacity:.88});
+ const globe=new THREE.Mesh(new THREE.SphereGeometry(1.18,24,18),globeMaterial);globe.position.set(0,1.45,.1);scene.add(globe);
+ const globeWire=new THREE.Mesh(new THREE.SphereGeometry(1.24,18,14),new THREE.MeshBasicMaterial({color:0x76e8ff,wireframe:true,transparent:true,opacity:.28}));globeWire.position.copy(globe.position);scene.add(globeWire);
+ const globeRing=new THREE.Mesh(new THREE.TorusGeometry(1.65,.055,8,64),new THREE.MeshBasicMaterial({color:0x4dcfff}));globeRing.rotation.x=Math.PI/2;globeRing.position.set(0,1.15,.1);scene.add(globeRing);
+ const secondRing=new THREE.Mesh(new THREE.TorusGeometry(2.15,.025,6,64),new THREE.MeshBasicMaterial({color:0x977dff,transparent:true,opacity:.8}));secondRing.rotation.x=Math.PI/2.5;secondRing.position.set(0,1.45,.1);scene.add(secondRing);
+ office.hologram={globe,globeWire,globeRing,secondRing,tower};
+ const pointLight=new THREE.PointLight(0x3aaeff,1.2,15);pointLight.position.set(0,3,.3);scene.add(pointLight);
+ const skyline=[[-19,-15,2.8,6],[-15,-17,2,4],[-10,-18,2.6,7],[10,-18,2.2,5],[16,-16,3,8],[20,-10,2.2,5],[-20,10,2.1,5],[-17,15,2.8,7],[-10,17,2.3,4],[10,17,2.7,6],[17,15,2.2,5],[20,8,2.5,7]];
+ skyline.forEach(([x,z,w,h],i)=>{const towerBlock=officeBox(scene,x,h/2-.05,z,w,h,w,light?0x9eb3c8:0x1b3450);towerBlock.material.roughness=.62;const roof=officeBox(scene,x,h+.02,z,w*.86,.08,w*.86,i%2?0x41baf0:0x7765d8);roof.material.emissive.setHex(i%2?0x117ac8:0x362080);roof.material.emissiveIntensity=.22});
+ const treePositions=[[-16,-8],[-17,0],[-16,8],[16,-8],[17,0],[16,8],[-8,-16],[0,-17],[8,-16],[-8,16],[0,17],[8,16]];
+ treePositions.forEach(([x,z],i)=>{const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,.65,7),officeMat(0x6b513b));trunk.position.set(x,.28,z);scene.add(trunk);const crownTree=new THREE.Mesh(new THREE.ConeGeometry(.58,1.3,8),officeMat(i%2?0x238b72:0x2e9d79));crownTree.position.set(x,1.15,z);crownTree.castShadow=!!office.quality?.shadows;scene.add(crownTree)});
+}
+function officeBuildAgentHub(d){
+ const scene=office.scene,accent=d.accent||0x48c9ff,yaw=Number(d.yaw||0);
+ const dx=Math.sin(yaw),dz=Math.cos(yaw),bx=d.x-dx*2.05,bz=d.z-dz*2.05;
+ const pad=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.22,.18,36),officeMat(0x253e59));pad.position.set(d.x,.16,d.z);scene.add(pad);
+ const trim=new THREE.Mesh(new THREE.TorusGeometry(2.08,.045,7,52),new THREE.MeshBasicMaterial({color:accent}));trim.rotation.x=Math.PI/2;trim.position.set(d.x,.27,d.z);scene.add(trim);
+ const wallColor=document.documentElement.dataset.theme==='light'?0xdde9f5:0x132a43;
+ const body=officeBox(scene,bx,1.25,bz,4.05,2.25,3.55,wallColor);body.material.metalness=.18;body.material.roughness=.34;
+ const frontOffsetX=dx*1.72,frontOffsetZ=dz*1.72;
+ const glass=officeBox(scene,bx+frontOffsetX,1.45,bz+frontOffsetZ,3.15,1.35,.07,accent);glass.material.transparent=true;glass.material.opacity=.22;glass.material.metalness=.42;glass.material.roughness=.22;glass.material.emissive.setHex(accent);glass.material.emissiveIntensity=.12;
+ const roof=officeBox(scene,bx,2.48,bz,4.35,.2,3.82,accent);roof.material.emissive.setHex(accent);roof.material.emissiveIntensity=.28;
+ const roofLine=new THREE.Mesh(new THREE.TorusGeometry(1.8,.035,6,40),new THREE.MeshBasicMaterial({color:accent}));roofLine.rotation.x=Math.PI/2;roofLine.position.set(bx,2.62,bz);roofLine.scale.set(1.18,.88,1);scene.add(roofLine);
+ const sign=officeMakeSign(d.station,accent,2.85);sign.position.set(bx,2.04,bz+1.82);sign.rotation.y=yaw;scene.add(sign);
+ const doorway=officeBox(scene,bx+dx*1.79,.92,bz+dz*1.79,.88,1.7,.11,0x0a1728);doorway.material.emissive.setHex(accent);doorway.material.emissiveIntensity=.12;
+ [-1,1].forEach(side=>{const pillar=officeBox(scene,bx+side*.96,1.32,bz,.12,2.3,.14,accent);pillar.material.emissive.setHex(accent);pillar.material.emissiveIntensity=.18});
+}
+function officeBuildAgentHubs(){
+ office.people=OFFICE_PEOPLE.map(d=>{officeBuildAgentHub(d);return officeMakePerson(office.scene,d)});
+ office.people.forEach(p=>{const status=office.pendingStatus?.[p.data.key];if(status)officeStatus(p.data.key,status)});
+}
 function officeBuildStudioCampus(){
- const campus=new THREE.Mesh(new THREE.PlaneGeometry(25,16),officeMat(document.documentElement.dataset.theme==='light'?0xc6d3df:0x203246));campus.rotation.x=-Math.PI/2;campus.position.set(18.5,-.025,0);campus.receiveShadow=true;office.scene.add(campus);
- const road=officeBox(office.scene,17,0.012,0,22,.025,.56,0x344b60);road.material.roughness=.95;
- STUDIO_BUILDINGS.forEach(b=>{const base=officeBox(office.scene,b.x,.12,b.z,4.2,.24,3.5,0x26394d);base.material.color.setHex(document.documentElement.dataset.theme==='light'?0xb5c5d5:0x26394d);officeBox(office.scene,b.x,1.15,b.z,3.55,2.05,2.85,document.documentElement.dataset.theme==='light'?0xe7eef5:0x14263a);officeBox(office.scene,b.x,2.28,b.z,4.0,.18,3.25,b.color);officeBox(office.scene,b.x,1.12,b.z+1.44,1.0,1.55,.06,b.color);[-1,1].forEach(side=>{const win=officeBox(office.scene,b.x+side*1.22,1.35,b.z-1.465,.62,.85,.04,0x70b6d2);win.material.metalness=.25;win.material.roughness=.22;win.material.emissive.setHex(b.color);win.material.emissiveIntensity=.12});
-  const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;const ctx=signCanvas.getContext('2d');ctx.fillStyle='#0b1524';ctx.fillRect(0,0,512,128);ctx.fillStyle='#ffffff';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.name,256,64);const tex=new THREE.CanvasTexture(signCanvas);const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.65),new THREE.MeshBasicMaterial({map:tex,transparent:false}));sign.position.set(b.x,2.02,b.z+1.49);office.scene.add(sign);
+ STUDIO_BUILDINGS.forEach(b=>{
+  const platform=new THREE.Mesh(new THREE.CylinderGeometry(3.05,3.2,.2,36),officeMat(document.documentElement.dataset.theme==='light'?0xd5e1ed:0x203850));
+  platform.position.set(b.x,.08,b.z);platform.receiveShadow=!!office.quality?.shadows;office.scene.add(platform);
+  const base=officeBox(office.scene,b.x,.28,b.z,4.8,.26,3.9,0x26394d);
+  base.material.color.setHex(document.documentElement.dataset.theme==='light'?0xb5c5d5:0x26394d);
+  const walls=officeBox(office.scene,b.x,1.42,b.z,4.15,2.05,3.25,document.documentElement.dataset.theme==='light'?0xe7eef5:0x14263a);
+  walls.material.metalness=.22;walls.material.roughness=.34;
+  const roof=officeBox(office.scene,b.x,2.55,b.z,4.65,.2,3.65,b.color);roof.material.emissive.setHex(b.color);roof.material.emissiveIntensity=.23;
+  const front=officeBox(office.scene,b.x,1.24,b.z+1.66,3.45,1.32,.055,0x45b6df);front.material.transparent=true;front.material.opacity=.28;front.material.metalness=.45;
+  [-1,1].forEach(side=>{const column=officeBox(office.scene,b.x+side*1.9,1.32,b.z+1.65,.12,2.3,.16,b.color);column.material.emissive.setHex(b.color);column.material.emissiveIntensity=.2});
+  const sign=officeMakeSign(b.name,b.color,3.15);sign.position.set(b.x,2.13,b.z+1.78);office.scene.add(sign);
+  const road=officeBox(office.scene,b.x,0.005,b.z+(b.z<0?3.25:-3.25),.7,.018,4.8,0x355675);road.material.roughness=.9;
  });
- office.studioPeople=STUDIO_PEOPLE.map(d=>officeMakePerson(office.scene,{...d}));office.studioPeople.forEach(p=>{p.ring.material.color.set(0x566579);p.dot.material.color.set(0x566579);const status=office.pendingStatus?.[p.data.key];if(status)officeStatus(p.data.key,status)});
+ office.studioPeople=STUDIO_PEOPLE.map(d=>officeMakePerson(office.scene,{...d}));
+ office.studioPeople.forEach(p=>{const status=office.pendingStatus?.[p.data.key];if(status)officeStatus(p.data.key,status)});
 }
-function officeFocus(which='office'){
- office.focus=which;const targetMap={office:[0,0,0],image:[15,0,-4.5],video:[15,0,3.5],goal:[23,0,-4.5],lab:[23,0,3.5]};const point=targetMap[which]||targetMap.office;if(!office.target&&typeof THREE!=='undefined')office.target=new THREE.Vector3(0,0,0);if(office.target?.set)office.target.set(point[0],point[1],point[2]);office.radius=which==='office'?12:7.8;office.theta=.72;office.phi=1.1;document.querySelectorAll('[data-office-focus]').forEach(b=>b.classList.toggle('active',b.dataset.officeFocus===which));
+function officeFocus(function officeFocus(which='office'){
+ office.focus=which;
+ const targetMap={
+  office:[0,.25,0],campus:[0,.25,0],
+  architect:[-8,.4,-5],builder:[0,.4,-9],tester:[8,.4,-5],
+  guardian:[8,.4,5],release:[0,.4,9],report:[-8,.4,5],
+  image:[-14,.35,-11],video:[14,.35,-11],goal:[-14,.35,11],lab:[14,.35,11]
+ };
+ const point=targetMap[which]||targetMap.office;
+ if(!office.target&&typeof THREE!=='undefined')office.target=new THREE.Vector3(0,0,0);
+ if(office.target?.set)office.target.set(point[0],point[1],point[2]);
+ const mobile=!!office.quality?.mobile;
+ office.overviewRadius=mobile?39:27;
+ office.radius=which==='office'||which==='campus'?office.overviewRadius:(['image','video','goal','lab'].includes(which)?10.5:8.8);
+ office.userZoom=false;office.theta=.72;office.phi=mobile?1.24:1.16;
+ document.querySelectorAll('[data-office-focus]').forEach(button=>button.classList.toggle('active',button.dataset.officeFocus===which));
+ const label=which==='office'||which==='campus'?'Living Campus':which==='image'?'Studio Visual':which==='video'?'Studio Video':which==='goal'?'Ruang Strategi':which==='lab'?'Lab Inovasi':(OFFICE_PEOPLE.find(person=>person.key===which)?.name||'Kampus');
+ const caption=$('office3dCaption');if(caption)caption.textContent='Cakra · '+label;
 }
-let officeStageObserver=null;
-function officeResize(){if(office.fallback||!office.started||!office.renderer||!office.camera)return;const stage=$('office3dStage'),w=stage.clientWidth,h=stage.clientHeight;if(w<2||h<2)return;office.renderer.setSize(w,h,false);office.camera.aspect=w/h;office.camera.updateProjectionMatrix()}
-function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
+let officeStageObserver=let officeStageObserver=null;
+function officeQualityTier(){
+ const mobile=!!window.matchMedia?.('(max-width:720px)').matches;
+ const memory=Number(navigator.deviceMemory)||4,cores=Number(navigator.hardwareConcurrency)||4;
+ const lowPower=mobile||memory<=4||cores<=4;
+ return {mobile,lowPower,pixelRatio:mobile?1.15:lowPower?1.3:1.65,fpsLimit:lowPower?30:60,shadows:!lowPower,antialias:!lowPower,label:lowPower?'Adaptif':'Performa'};
+}
+function officeResize(){
+ if(office.fallback||!office.started||!office.renderer||!office.camera)return;
+ const stage=$('office3dStage'),w=stage.clientWidth,h=stage.clientHeight;if(w<2||h<2)return;
+ const portrait=w/h<.82;office.renderer.setSize(w,h,false);
+ office.camera.aspect=w/h;office.camera.fov=portrait?62:49;office.camera.updateProjectionMatrix();
+ if(office.focus==='office'||office.focus==='campus'){office.overviewRadius=portrait?39:27;if(!office.userZoom)office.radius=office.overviewRadius}
+}
+function officeObserveStage(function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
 function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
  const stage=$('office3dStage'),officeNode=$('office3d'),rect=stage?.getBoundingClientRect?.();const target=rect&&rect.width>2&&rect.height>2?stage:officeNode;if(!target)return;
  $('office2dFallback')?.remove();
@@ -1419,8 +1654,9 @@ function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
  el('text',{x:52,y:582,fill:'#8ca6bd','font-size':11,'font-family':'Arial,sans-serif'}).textContent=String(reason||'Mode visual alternatif aktif.').slice(0,120);
  holder.append(svg);target.append(holder);
  office.fallback=true;office.started=true;office.loading=false;office.raf=0;office.renderer=null;
+ const campusStatus=$('campusStatusText');if(campusStatus)campusStatus.textContent='Mode kompatibilitas aktif · semua agen tetap tersedia.';
  $('officeLoading')?.classList.add('hidden');
- const caption=$('office3dCaption');if(caption)caption.textContent='Kantor agen · mode kompatibilitas';
+ const caption=$('office3dCaption');if(caption)caption.textContent='Cakra · Living Campus · mode kompatibilitas';
 }
 function officeHasWebGL(){
  try{
@@ -1465,35 +1701,103 @@ function officeBuild(attempt=0){
  try{
   const w=stage?.clientWidth||0,h=stage?.clientHeight||0;
   if(w<2||h<2){
-   if(attempt<30){office.loading=true;$('officeLoading').textContent='Menunggu ukuran ruang kerja…';requestAnimationFrame(()=>officeBuild(attempt+1));return}
-   officeFallbackBuild('Ukuran stage 3D tidak tersedia. Mode visual alternatif aktif.');return;
+   if(attempt<36){office.loading=true;$('officeLoading').textContent='Menunggu ukuran kampus…';requestAnimationFrame(()=>officeBuild(attempt+1));return}
+   officeFallbackBuild('Ukuran ruang 3D tidak tersedia. Mode visual alternatif aktif.');return;
   }
-  office.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-  officeAttachContextHandlers(canvas);office.renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));office.renderer.setSize(w,h,false);
-  office.renderer.shadowMap.enabled=true;office.renderer.shadowMap.type=THREE.PCFSoftShadowMap;office.theme=document.documentElement.dataset.theme||'dark';
-  office.scene=new THREE.Scene();office.scene.background=new THREE.Color(document.documentElement.dataset.theme==='light'?0xdce8f1:0x071321);office.scene.fog=new THREE.Fog(office.scene.background,18,34);
-  office.camera=new THREE.PerspectiveCamera(43,w/h,.1,150);office.camera.position.set(10,9,12);office.clock=new THREE.Clock();
-  const hemi=new THREE.HemisphereLight(0xc7e5ff,0x344252,document.documentElement.dataset.theme==='light'?1.1:.62);office.scene.add(hemi);
-  const sun=new THREE.DirectionalLight(0xffe1b5,document.documentElement.dataset.theme==='light'?1.35:.8);sun.position.set(-7,12,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);office.scene.add(sun);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(13,10.4),officeMat(document.documentElement.dataset.theme==='light'?0xb6c6d3:0x182738));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;office.scene.add(floor);
-  const grid=new THREE.GridHelper(13,26,0x3c617c,0x294257);grid.position.y=.015;office.scene.add(grid);
-  officeBox(office.scene,0,2.2,-5.05,13,.12,.25,0x29445d);officeBox(office.scene,-6.35,1.3,0,.18,2.6,10.2,0x24384d);officeBox(office.scene,0,1.8,-4.8,4.6,1.25,.1,0x24445a);
-  office.people=OFFICE_PEOPLE.map(d=>officeMakePerson(office.scene,d));officeBuildStudioCampus();
-  office.people.forEach(p=>{const status=office.pendingStatus?.[p.data.key];if(status)officeStatus(p.data.key,status)});
+  office.quality=officeQualityTier();
+  office.renderer=new THREE.WebGLRenderer({canvas,antialias:office.quality.antialias,alpha:true,powerPreference:office.quality.lowPower?'low-power':'high-performance'});
+  officeAttachContextHandlers(canvas);office.renderer.setPixelRatio(office.quality.pixelRatio);office.renderer.setSize(w,h,false);
+  office.renderer.shadowMap.enabled=office.quality.shadows;office.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  office.theme=document.documentElement.dataset.theme||'dark';
+  office.scene=new THREE.Scene();office.scene.background=new THREE.Color(office.theme==='light'?0xd7e5f3:0x07152a);office.scene.fog=new THREE.Fog(office.scene.background,30,76);
+  office.camera=new THREE.PerspectiveCamera(w/h<.82?62:49,w/h,.1,180);office.camera.position.set(18,20,22);office.clock=new THREE.Clock();office.cameraGoal=new THREE.Vector3();
+  const hemi=new THREE.HemisphereLight(0xc7e5ff,0x283a53,office.theme==='light'?1.2:.82);office.scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xffe5c4,office.theme==='light'?1.45:1.05);sun.position.set(-13,20,10);sun.castShadow=office.quality.shadows;
+  sun.shadow.mapSize.set(office.quality.shadows?1024:256,office.quality.shadows?1024:256);office.scene.add(sun);
+  officeBuildCampusCore();officeBuildAgentHubs();officeBuildStudioCampus();
   Object.entries(office.pendingSpeech||{}).forEach(([key,speech])=>{if(speech.expires>Date.now())officeSay(key,speech.message,speech.kind)});
-  office.target=new THREE.Vector3(0,0,0);officeFocus(office.focus||'office');officeControls();office.fallback=false;office.started=true;office.loading=false;
+  office.target=new THREE.Vector3(0,.25,0);officeFocus(office.focus||'office');
+  office.fallback=false;office.started=true;office.loading=false;office.lastFrameAt=0;office.fpsStamp=performance.now();office.fpsFrames=0;
+  officeResize();officeControls();
   const fallback=$('office2dFallback');if(fallback)fallback.remove();if(canvas)canvas.style.display='block';
+  const qualityText=$('campusQualityText');if(qualityText)qualityText.textContent=office.quality.label+' GPU';
   $('officeLoading').classList.add('hidden');officeAnimate();
  }catch(error){
   officeReleaseScene({loseContext:true,replaceCanvas:true,keepContextHandlers:false});
-  officeFallbackBuild('3D tidak dapat dijalankan ('+String(error?.message||error).slice(0,90)+'). Mode visual alternatif aktif.');
+  officeFallbackBuild('3D kampus tidak dapat dijalankan ('+String(error?.message||error).slice(0,90)+'). Mode visual alternatif aktif.');
  }
 }
 
-function officeControls(){const el=$('officeCanvas');office.controlsAbort?.abort();office.controlsAbort=new AbortController();const signal=office.controlsAbort.signal;let drag=null;el.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false};el.setPointerCapture(e.pointerId)},{signal});el.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;office.theta-=dx*.006;office.phi=Math.max(.35,Math.min(1.48,office.phi+dy*.005));drag.x=e.clientX;drag.y=e.clientY},{signal});el.addEventListener('pointerup',e=>{if(drag&&!drag.moved&&office.camera){const rect=el.getBoundingClientRect(),x=(e.clientX-rect.left)/Math.max(1,rect.width)*2-1,y=-(e.clientY-rect.top)/Math.max(1,rect.height)*2+1;const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x,y),office.camera);const all=[...office.people,...(office.studioPeople||[])];const hits=ray.intersectObjects(all.map(p=>p.root),true);if(hits.length){let obj=hits[0].object;while(obj.parent&&!all.some(p=>p.root===obj))obj=obj.parent;const p=all.find(p=>p.root===obj);if(p){office.selected=p;officeSay(p.data.key,p.data.role+' · agen Cakra');office.target.copy(p.root.position)}}}drag=null},{signal});el.addEventListener('pointercancel',()=>{drag=null},{signal});el.addEventListener('dblclick',()=>{office.theta=.72;office.phi=1.12;office.radius=12;office.target.set(0,0,0)},{signal});el.addEventListener('wheel',e=>{office.radius=Math.max(7,Math.min(22,office.radius+e.deltaY*.012));e.preventDefault()},{passive:false,signal})}
-function officeAnimate(){if(!office.renderer||!office.started)return;office.raf=requestAnimationFrame(officeAnimate);const t=office.clock.getElapsedTime();[...office.people,...(office.studioPeople||[])].forEach(p=>{const active=p.status==='run';p.arms.forEach((a,i)=>{a.rotation.z=(i?1:-1)*(.35+(active?Math.sin(t*13+p.phase)*.42:0));a.rotation.x=active?Math.sin(t*11+p.phase)*.32:0});p.head.rotation.z=p.status==='fail'?.22*Math.sin(t*2):.025*Math.sin(t*1.5+p.phase);p.ring.scale.setScalar(active?1+.08*Math.sin(t*5):1);p.dot.position.y=2.17+(active?.025*Math.sin(t*8):0)});const x=Math.cos(office.phi)*Math.sin(office.theta)*office.radius,y=Math.sin(office.phi)*office.radius,z=Math.cos(office.phi)*Math.cos(office.theta)*office.radius;office.camera.position.lerp(new THREE.Vector3(office.target.x+x,office.target.y+y,office.target.z+z),.08);office.camera.lookAt(office.target);office.renderer.render(office.scene,office.camera);[...office.people,...(office.studioPeople||[])].forEach(p=>{const el=office.bubbles?.[p.data.key];if(!el)return;if(Date.now()>Number(el.dataset.expires||0)){el.hidden=true;return}const pos=new THREE.Vector3(p.root.position.x,2.35,p.root.position.z).project(office.camera);const rect=$('office3dStage').getBoundingClientRect();const px=(pos.x+1)*.5*rect.width,py=(-pos.y+1)*.5*rect.height;el.style.left=px+'px';el.style.top=py+'px';el.hidden=pos.z>1||Math.abs(pos.x)>1.2||Math.abs(pos.y)>1.2})}
-function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!document.hidden&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback)return;if(!office.started)officeInit();else{officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
-$('officeLarge').addEventListener('click',()=>{const large=$('office3d').classList.toggle('large');office.radius=large?9.5:12;$('officeLarge').textContent=large?'Normal':'Besar';setTimeout(officeResize,180)});
+function officeControls(){
+ const el=$('officeCanvas');if(!el)return;
+ office.controlsAbort?.abort();office.controlsAbort=new AbortController();const signal=office.controlsAbort.signal;let drag=null;
+ el.addEventListener('pointerdown',event=>{drag={x:event.clientX,y:event.clientY,moved:false};el.setPointerCapture(event.pointerId)},{signal});
+ el.addEventListener('pointermove',event=>{
+  if(!drag)return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+  if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+  office.theta-=dx*.0055;office.phi=Math.max(.42,Math.min(1.48,office.phi+dy*.0045));drag.x=event.clientX;drag.y=event.clientY;
+ },{signal});
+ el.addEventListener('pointerup',event=>{
+  if(drag&&!drag.moved&&office.camera){
+   const rect=el.getBoundingClientRect(),x=(event.clientX-rect.left)/Math.max(1,rect.width)*2-1,y=-(event.clientY-rect.top)/Math.max(1,rect.height)*2+1;
+   const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x,y),office.camera);
+   const all=[...office.people,...(office.studioPeople||[])],hits=ray.intersectObjects(all.map(person=>person.root),true);
+   if(hits.length){
+    let object=hits[0].object;while(object.parent&&!all.some(person=>person.root===object))object=object.parent;
+    const person=all.find(item=>item.root===object);
+    if(person){office.selected=person;office.focus=person.data.key;officeSay(person.data.key,person.data.role+' · agen Cakra');office.target.copy(person.root.position);office.radius=8.8;office.userZoom=false;document.querySelectorAll('[data-office-focus]').forEach(button=>button.classList.remove('active'))}
+   }
+  }
+  drag=null;
+ },{signal});
+ el.addEventListener('pointercancel',()=>{drag=null},{signal});
+ el.addEventListener('dblclick',()=>officeFocus('office'),{signal});
+ el.addEventListener('wheel',event=>{office.radius=Math.max(7,Math.min(50,office.radius+event.deltaY*.012));office.userZoom=true;event.preventDefault()},{passive:false,signal});
+}
+function officeAnimate(){
+ if(!office.renderer||!office.started)return;
+ office.raf=requestAnimationFrame(officeAnimate);
+ const now=performance.now(),limit=1000/Math.max(15,office.quality?.fpsLimit||60);
+ if(office.lastFrameAt&&now-office.lastFrameAt<limit)return;
+ office.lastFrameAt=now;const t=office.clock.getElapsedTime(),people=[...office.people,...(office.studioPeople||[])];
+ people.forEach(person=>{
+  const active=person.status==='run',idle=person.status==='idle';
+  person.arms.forEach((arm,index)=>{arm.rotation.z=(index?1:-1)*(.3+(active?Math.sin(t*11+person.phase)*.48:idle?.035*Math.sin(t*1.6+person.phase):.12));arm.rotation.x=active?Math.sin(t*9+person.phase)*.34:0});
+  if(person.head)person.head.rotation.z=person.status==='fail'?.12*Math.sin(t*2):.02*Math.sin(t*1.35+person.phase);
+  person.ring.scale.setScalar(active?1+.12*Math.sin(t*5):1);
+  person.dot.position.y=2.19+(active?.035*Math.sin(t*8):0);
+  if(person.screen?.material)person.screen.material.emissiveIntensity=active?.62:.28;
+ });
+ if(office.hologram){
+  office.hologram.globe.rotation.y=t*.16;office.hologram.globeWire.rotation.y=-t*.12;
+  office.hologram.globeRing.rotation.z=t*.24;office.hologram.secondRing.rotation.z=-t*.18;
+  office.hologram.tower.rotation.y=Math.sin(t*.22)*.025;
+ }
+ if(office.camera&&office.target){
+  const radius=office.radius,cosPhi=Math.cos(office.phi);
+  office.cameraGoal.set(
+   office.target.x+cosPhi*Math.sin(office.theta)*radius,
+   office.target.y+Math.sin(office.phi)*radius,
+   office.target.z+cosPhi*Math.cos(office.theta)*radius
+  );
+  office.camera.position.lerp(office.cameraGoal,.085);office.camera.lookAt(office.target);
+ }
+ office.renderer.render(office.scene,office.camera);
+ people.forEach(person=>{
+  const bubble=office.bubbles?.[person.data.key];if(!bubble)return;
+  if(Date.now()>Number(bubble.dataset.expires||0)){bubble.hidden=true;return}
+  const position=new THREE.Vector3(person.root.position.x,2.5,person.root.position.z).project(office.camera);
+  const rect=$('office3dStage').getBoundingClientRect(),px=(position.x+1)*.5*rect.width,py=(-position.y+1)*.5*rect.height;
+  bubble.style.left=px+'px';bubble.style.top=py+'px';bubble.hidden=position.z>1||Math.abs(position.x)>1.2||Math.abs(position.y)>1.2;
+ });
+ office.fpsFrames++;
+ if(now-office.fpsStamp>=1000){
+  office.fps=Math.round(office.fpsFrames*1000/Math.max(1,now-office.fpsStamp));office.fpsFrames=0;office.fpsStamp=now;
+  const fps=$('campusFps');if(fps)fps.textContent=office.fps+' FPS';
+ }
+}
+function officeVisibility(){function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!document.hidden&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback)return;if(!office.started)officeInit();else{officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
+$('officeLarge').addEventListener('click',()=>{const large=$('office3d').classList.toggle('large');office.radius=large?15:(office.overviewRadius||27);office.userZoom=true;$('officeLarge').textContent=large?'Normal':'Besar';setTimeout(officeResize,180)});
 $('officeClose').addEventListener('click',async()=>{const officeNode=$('office3d');if(document.fullscreenElement===officeNode){try{await document.exitFullscreen()}catch(e){}}const closed=officeNode.classList.toggle('closed');$('officeClose').textContent=closed?'Buka':'Tutup';$('officeClose').setAttribute('aria-label',closed?'Buka kantor 3D':'Tutup kantor 3D');officeVisibility()});$('officeFullscreen').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await $('office3d').requestFullscreen();else await document.exitFullscreen()}catch(e){toast('Layar penuh tidak didukung browser ini.','error')}});
 document.addEventListener('visibilitychange',officeVisibility);document.addEventListener('fullscreenchange',()=>{$('officeFullscreen').setAttribute('aria-label',document.fullscreenElement===$('office3d')?'Keluar dari layar penuh':'Masuk ke layar penuh');officeVisibility()});
 window.addEventListener('resize',officeVisibility);const oldSetAgentStatus=setAgentStatus;setAgentStatus=function(key,status,detail=''){oldSetAgentStatus(key,status,detail);officeStatus(key,status);if(status==='run')officeSay(key,({architect:'Menyusun rencana…',builder:'Menulis kode…',tester:'Menguji aplikasi…',guardian:'Memindai keamanan…',release:'Menyiapkan rilis…',report:'Menyusun laporan…'})[key]||detail);else if(status==='fail'||status==='warn'||status==='ok')officeSay(key,String(detail||({fail:'Ada masalah yang perlu ditinjau.',warn:'Ada catatan yang perlu diperhatikan.',ok:'Tugas selesai.'})[status]).slice(0,105))};
