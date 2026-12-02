@@ -275,7 +275,7 @@ button.icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
     </section>
     <div class="mission-card">
       <div class="mission-orbit"><svg viewBox="0 0 60 60" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-width="2.2"><circle cx="30" cy="30" r="9"/><circle cx="30" cy="30" r="21" opacity=".35"/><path d="M30 3v12M30 45v12M3 30h12M45 30h12M11 11l9 9M40 40l9 9M49 11l-9 9M20 40l-9 9"/></g><circle cx="30" cy="30" r="3" fill="var(--accent)"/></svg></div>
-      <div class="eyebrow">Studio pengembangan · Tahap 2</div>
+      <div class="eyebrow">Studio pengembangan</div>
       <h1>Gagasan menjadi aplikasi.</h1>
       <p>Cakra kini menjalankan alur multi-agen: merencanakan, membangun, menguji pada iframe 390 px, memindai keamanan, dan menyusun laporan. Proyek, editor, dan preview tetap tersimpan di perangkat ini.</p>
       <div class="mission-meta"><span class="soft-chip">● Penyimpanan lokal</span><span class="soft-chip">HTML · CSS · JavaScript</span><span class="soft-chip">Tanpa build step</span></div>
@@ -667,7 +667,7 @@ function resetAgentBoard(){Object.keys(AGENTS).forEach(k=>setAgentStatus(k,'idle
 function activity(agent,message){const box=$('missionActivity');if(box){const empty=box.querySelector('.activity-empty');if(empty)empty.remove();const row=document.createElement('div');row.className='activity-row';const who=document.createElement('b');who.textContent=agent;const what=document.createElement('span');what.textContent=String(message);row.append(who,what);box.append(row);while(box.children.length>60)box.firstElementChild.remove();box.scrollTop=box.scrollHeight}missionTrayAdd(agent+' · '+String(message||'').replace(/[.!…]+$/,'').slice(0,30),'action')}
 function setMissionBusy(value){missionBusy=value;$('missionRun').hidden=false;$('missionRun').textContent=value?'■':'↑';$('missionRun').setAttribute('aria-label',value?'Hentikan misi':'Jalankan misi');$('missionRun').title=value?'Stop':'Jalankan misi';$('missionRun').dataset.running=String(value);$('missionRun').classList.toggle('btn-primary',!value);$('missionInput').disabled=value;$('missionHint').textContent=value?'Alur sedang berjalan. Ketuk Stop untuk membatalkan.':(S.mode==='agent'?'Alat berkas, check, run_js, dokumentasi, skill, dan memori.':'Alur: Arsitek → Pembangun → Penguji → Penjaga → Laporan');$('pipelineStatus').textContent=value?'BERJALAN':'SIAP'}
 function modelTierFor(role){if(S.mode==='quick')return 'quick';if(S.mutu==='hemat')return ({architect:'quick',builder:'default',fix:'default',guardian:'quick',release:'quick',report:'quick'})[role]||'quick';return ({architect:'default',builder:'complex',fix:'complex',guardian:'default',release:'default',report:'default'})[role]||'default'}
-// ====================== TAHAP 10: NVIDIA NIM + PROXY ======================
+// ====================== PROVIDER AI: OPENAI RESPONSES + NVIDIA NIM ======================
 const NIM_WORKER_SOURCE=`const UP='https://integrate.api.nvidia.com';
 const OK=['/v1/chat/completions','/v1/models'];
 const isStatus=p=>{const a=p.split('/');return a.length===4&&a[1]==='v1'&&a[2]==='status'&&/^[A-Za-z0-9-]{1,36}$/i.test(a[3])};
