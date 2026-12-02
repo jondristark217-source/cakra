@@ -553,7 +553,7 @@ function syntaxHTML(source,file){let text=esc(source);const ext=file.split('.').
 function renderHighlight(){const val=$('codeInput').value;$('codeHighlight').innerHTML=syntaxHTML(val,activeFile)+'\n';const lines=Math.max(1,val.split('\n').length);$('gutter').textContent=Array.from({length:lines},(_,i)=>i+1).join('\n')}
 function updateEditorMeta(){const val=$('codeInput').value;$('fileSize').textContent=formatBytes(new Blob([val]).size);$('undoBtn').disabled=!undoStack.length}
 function switchPanel(name){
- if(!['mission','code','preview','studio'].includes(name))return;
+ if(!['mission','code','preview','studio'].includes(name))return; if($('sheetOverlay').classList.contains('open'))closeSheet();
  const officeNode=$('office3d');
  if(name==='studio')$('studioOfficeSlot').append(officeNode);
  else if(name==='mission'){if(officeNode.parentElement!==$('panel-mission'))$('panel-mission').insertBefore(officeNode,$('panel-mission').firstElementChild);officeFocus('office');}
@@ -918,7 +918,7 @@ async function nimSample(prompt,options={}){
  }
  throw new Error('Model NVIDIA NIM melewati 12 putaran tool-calling tanpa berhenti.');
 }
-function nimSettingsMarkup(){const proxy=nimConfig.proxy||defaultNimProxy();return \`<p class="nim-intro">Kunci NVIDIA NIM tidak lagi diminta atau disimpan di browser. Simpan <code>NVIDIA_API_KEY</code> sebagai Worker Secret di Cloudflare; browser hanya menyimpan URL proxy dan pilihan model.</p>
+function nimSettingsMarkup(){const proxy=nimConfig.proxy||defaultNimProxy();return `<p class="nim-intro">Kunci NVIDIA NIM tidak lagi diminta atau disimpan di browser. Simpan <code>NVIDIA_API_KEY</code> sebagai Worker Secret di Cloudflare; browser hanya menyimpan URL proxy dan pilihan model.</p>
  <div class="nim-form-grid">
   <label class="nim-field nim-wide"><span>URL Cloudflare Worker NVIDIA NIM</span><input id="nimProxyInput" class="field" type="url" autocomplete="url" placeholder="https://cakra-nim-proxy.example.workers.dev" value="\${esc(proxy)}"></label>
   <label class="nim-field"><span>Model Quick</span><input id="nimQuickInput" class="field" list="nimModelSuggestions" value="\${esc(nimConfig.quick)}"></label>
@@ -937,7 +937,7 @@ function nimSettingsMarkup(){const proxy=nimConfig.proxy||defaultNimProxy();retu
   <li>Tambahkan Rate Limiting binding <code>CAKRA_NIM_RATE_LIMITER</code> dengan batas 60 request/menit/IP. Worker menolak request bila secret atau binding tidak tersedia.</li>
   <li>Deploy Worker, masukkan URL-nya di atas, lalu jalankan Tes &amp; Simpan. CORS bukan autentikasi penuh; tambahkan Cloudflare Access bila endpoint digunakan di luar situs pribadi.</li>
  </ol><div class="section-kicker">SOURCE WORKER</div><pre id="nimWorkerCode"></pre><button class="btn" id="nimCopyWorker" type="button">Salin kode Worker NIM</button>
- <div class="section-kicker" style="margin-top:12px">WRANGLER RATE LIMIT BINDING</div><pre id="nimRateLimitCode"></pre><button class="btn" id="nimCopyRateLimit" type="button">Salin konfigurasi rate limit</button></details>\`}
+ <div class="section-kicker" style="margin-top:12px">WRANGLER RATE LIMIT BINDING</div><pre id="nimRateLimitCode"></pre><button class="btn" id="nimCopyRateLimit" type="button">Salin konfigurasi rate limit</button></details>`}
 function bindNimSettings(sheet){
  const code=sheet.querySelector('#nimWorkerCode');if(code)code.textContent=NIM_WORKER_SOURCE;
  const rate=sheet.querySelector('#nimRateLimitCode');if(rate)rate.textContent=NIM_RATE_LIMIT_CONFIG;
