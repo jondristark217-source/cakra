@@ -94,7 +94,7 @@ jobs:
           import fs from 'node:fs';
           import vm from 'node:vm';
           const source = fs.readFileSync('index.html', 'utf8');
-          const match = source.match(/const OPENAI_WORKER_SOURCE = \\[([\\s\\S]*?)\\]\\.join\\('\\\\n'\\);/);
+          const match = source.match(/const OPENAI_WORKER_SOURCE = \[([\s\S]*?)\]\.join\('\\n'\);/);
           if (!match) throw new Error('OPENAI_WORKER_SOURCE not found');
           const lines = vm.runInNewContext('[' + match[1] + ']');
           fs.writeFileSync('/tmp/cakra-openai-worker.mjs', lines.join('\n'));
