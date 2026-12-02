@@ -269,10 +269,11 @@ jobs:
           import assert from 'node:assert/strict';
           const source = fs.readFileSync('index.html', 'utf8');
 
+          const missingMatch = source.match(/function missingOpenAiModels\(ids,config\)\{[^\n]*\}/);
           const catalogMatch = source.match(/function validateOpenAiModelCatalog\(ids,config\)\{[^\n]*\}/);
-          if (!catalogMatch) throw new Error('validateOpenAiModelCatalog helper not found');
+          if (!missingMatch || !catalogMatch) throw new Error('OpenAI model catalog helpers not found');
           const catalogContext = {};
-          vm.runInNewContext(catalogMatch[0] + ';globalThis.validate = validateOpenAiModelCatalog;', catalogContext);
+          vm.runInNewContext(missingMatch[0] + '\n' + catalogMatch[0] + ';globalThis.validate = validateOpenAiModelCatalog;', catalogContext);
           const config = { quick: 'gpt-6-luna', default: 'gpt-6.2-sol', complex: 'gpt-6.2-astra' };
           assert.throws(
             () => catalogContext.validate([], config),
