@@ -27,6 +27,9 @@ jobs:
       - name: Test NVIDIA Worker proxy security and limits
         run: node --test tests/nvidia-worker.test.mjs
 
+      - name: Test Cakra Living Campus 3D behavior and performance guards
+        run: node --test tests/office-campus.test.mjs
+
       - name: Check for removed Claude integration and leaked API keys
         shell: bash
         run: |
