@@ -50,7 +50,7 @@ test('selects a GPU budget and caps renderer pixel ratio for mobile devices', ()
 test('keeps the scene responsive and throttles low-power animation without removing interactions', () => {
   assert.match(html, /function officeResize\(/);
   assert.match(html, /function officeAnimate\(/);
-  assert.match(html, /office\.quality\.fpsLimit/);
+  assert.match(html, /office\.quality(?:\?\.)?\.fpsLimit/);
   assert.match(html, /new THREE\.Raycaster\(\)/);
   assert.match(html, /office\.radius=Math\.max\(7,Math\.min\(50/);
 });
