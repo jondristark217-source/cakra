@@ -281,3 +281,10 @@ test('rejects a default model when an exclusive allowlist replaces it', async ()
   assert.equal(response.status, 400);
   assert.equal(upstreamCalls.length, 0);
 });
+
+test('legacy direct NVIDIA API endpoints are cleared and never accepted as Worker URLs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /legacyUrl\.hostname==='integrate\.api\.nvidia\.com'/);
+  assert.match(html, /url\.hostname==='integrate\.api\.nvidia\.com'/);
+});
