@@ -144,5 +144,30 @@ jobs:
           console.log('Backup recovery and terminal move regression checks passed');
           NODE
 
+      - name: Test all configured OpenAI model tiers
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const source = fs.readFileSync('index.html', 'utf8');
+          const match = source.match(/function missingOpenAiModels\\(ids,config\\)\\{[^\\n]*\\}/);
+          if (!match) throw new Error('missingOpenAiModels helper not found');
+          const context = {};
+          vm.runInNewContext(match[0] + ';globalThis.validate = missingOpenAiModels;', context);
+          const config = { quick: 'gpt-6-luna', default: 'gpt-6.2-sol', complex: 'gpt-6.2-astra' };
+          assert.deepEqual(
+            JSON.parse(JSON.stringify(context.validate(['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.2-astra'], config))),
+            []
+          );
+          const missing = JSON.parse(JSON.stringify(context.validate(['gpt-6.2-sol'], config)));
+          assert.deepEqual(missing, [
+            { tier: 'Quick', model: 'gpt-6-luna' },
+            { tier: 'Complex', model: 'gpt-6.2-astra' }
+          ]);
+          console.log('OpenAI Quick, Default, and Complex tier validation passed');
+          NODE
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
