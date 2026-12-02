@@ -222,3 +222,20 @@ test('ships an exact app origin and rate-limit binding in the Worker config', as
   assert.match(config, /name\s*=\s*"CAKRA_NIM_RATE_LIMITER"/);
   assert.match(config, /limit\s*=\s*60/);
 });
+
+test('3D office retries late layout and keeps a visual fallback without WebGL', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /function officeFallbackBuild\(/);
+  assert.match(html, /function officeHasWebGL\(/);
+  assert.match(html, /officeBuild\(attempt\+1\)/);
+  assert.match(html, /cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js/);
+  assert.match(html, /WebGL tidak tersedia di browser\/perangkat ini/);
+  assert.match(html, /id='office2dFallback'/);
+});
+
+test('3D office fallback is cleaned up when the scene is disposed', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /office\.fallback=false;\$\('office2dFallback'\)\?\.remove\(\)/);
+});
