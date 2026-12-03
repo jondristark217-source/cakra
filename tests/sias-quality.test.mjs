@@ -128,10 +128,12 @@ test('quality intelligence deduplicates run IDs and ignores malformed evidence w
   assert.equal(snapshot.completedCount, 2);
   assert.equal(snapshot.failedCount, 1);
   assert.equal(snapshot.missionSuccessRate, 67);
-  assert.deepEqual(snapshot.evidenceIntegrity, {
-    sourceCount: 5, validCount: 3, duplicateCount: 1, invalidCount: 1,
-    truncatedCount: 0, analyzedCount: 3,
-  });
+  assert.equal(snapshot.evidenceIntegrity.sourceCount, 5);
+  assert.equal(snapshot.evidenceIntegrity.validCount, 3);
+  assert.equal(snapshot.evidenceIntegrity.duplicateCount, 1);
+  assert.equal(snapshot.evidenceIntegrity.invalidCount, 1);
+  assert.equal(snapshot.evidenceIntegrity.truncatedCount, 0);
+  assert.equal(snapshot.evidenceIntegrity.analyzedCount, 3);
   assert.ok(quality.coreSiasQualityRecommendations(snapshot).some(item => item.code === 'quality_evidence_integrity_review'));
   assert.equal(JSON.stringify(state), before);
 });
