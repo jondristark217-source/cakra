@@ -605,6 +605,7 @@ test('stopped and interrupted missions settle running delegated tasks without SI
   const stopped = core.coreFinishMissionRun(state, stoppedRun.id, 'stopped', 'User stopped the mission.', 9300);
   assert.equal(stopped.delegation.find(task => task.id === 'implement-core').status, 'skipped');
   assert.equal(stopped.delegation.find(task => task.id === 'review-acceptance').status, 'skipped');
+  assert.equal(stopped.delegation.every(task => task.status === 'skipped'), true, 'unfinished pending tasks must not remain resumable after stop');
   assert.equal(state.activeRunId, null);
   assert.equal(state.sias.evidenceCount, 0);
 
@@ -613,6 +614,7 @@ test('stopped and interrupted missions settle running delegated tasks without SI
   core.coreUpdateDelegationTask(state, interruptedRun.id, 'implement-core', 'running', 'Builder started.', 9600);
   const interrupted = core.coreInterruptActiveMission(state, 'Page reloaded.', 9700);
   assert.equal(interrupted.delegation.find(task => task.id === 'implement-core').status, 'skipped');
+  assert.equal(interrupted.delegation.every(task => task.status === 'skipped'), true, 'interrupted missions must settle every unfinished task');
   assert.equal(state.activeRunId, null);
   assert.equal(state.sias.evidenceCount, 0);
 });
@@ -1045,4 +1047,21 @@ test('SIAS v4 is wired into mission execution and a text-safe orchestration dash
   assert.doesNotMatch(html, /const delegationWaves=coreDelegationWaves\(delegationPlan,2\)/);
   assert.ok(html.includes("const orchestrationList=root.querySelector('#coreSiasOrchestrationList')"));
   assert.ok(html.includes('orchestrationList.append(row)'));
+});
+
+test('failed missions settle unstarted delegated tasks as skipped and never leave resumable work', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Fail without a resumable queue', 'project-v4-terminal', 9800);
+  core.coreSetDelegationPlan(state, run.id, core.coreDefaultDelegationPlan(), 9900);
+  core.coreUpdateDelegationTask(state, run.id, 'implement-core', 'running', 'Builder started.', 10000);
+  core.coreUpdateDelegationTask(state, run.id, 'implement-core', 'failed', 'Builder failed.', 10100);
+  const finished = core.coreFinishMissionRun(state, run.id, 'failed', 'Builder failed.', 10200);
+
+  assert.equal(finished.delegation.find(task => task.id === 'implement-core').status, 'failed');
+  assert.equal(finished.delegation.filter(task => task.status === 'pending').length, 0);
+  assert.equal(finished.delegation.filter(task => task.status === 'running').length, 0);
+  assert.equal(finished.delegation.filter(task => task.status === 'skipped').length, 3);
+  assert.equal(finished.orchestration.status, 'attention');
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
 });
