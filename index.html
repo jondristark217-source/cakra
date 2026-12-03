@@ -1263,7 +1263,7 @@ function coreSiasEvolutionInvariant(state){return coreSiasEvolutionDiagnostics(s
 function coreSiasEvolutionPropose(state,agent,now=Date.now()){
  const at=Number(now)||Date.now();
  const blocked={ok:false,reason:'evolution_unavailable',agent};
- if(!state||!state.sias||!state.sias.evolution||!['builder','tester','guardian','release'].includes(agent)||!coreSiasSafetyInvariant(state))return blocked;
+ if(!state||!state.sias||!state.sias.evolution||state.sias.mode!=='bounded'||state.sias.safetyLocked!==true||!['builder','tester','guardian','release'].includes(agent)||!coreSiasEvolutionInvariant(state))return blocked;
  const evolution=state.sias.evolution;if(!evolution.enabled)return {...blocked,reason:'evolution_disabled'};
  const profile=evolution.agents[agent];
  if(profile.challengerId)return {ok:true,reason:'challenger_already_active',agent,strategyId:profile.challengerId};
@@ -1288,7 +1288,7 @@ function coreSiasEvolutionPropose(state,agent,now=Date.now()){
 }
 function coreSiasEvolutionAssignments(state,delegation,now=Date.now()){
  const at=Number(now)||Date.now();
- if(!state||!state.sias||!state.sias.evolution||!coreSiasSafetyInvariant(state))return [];
+ if(!state||!state.sias||!state.sias.evolution||state.sias.mode!=='bounded'||state.sias.safetyLocked!==true||!coreSiasEvolutionInvariant(state))return [];
  const tasks=Array.isArray(delegation)?delegation:[];const assignments=[];
  ['builder','tester','guardian','release'].forEach(agent=>{
   const taskIds=tasks.filter(task=>task&&task.agent===agent&&typeof task.id==='string').map(task=>task.id).slice(0,8);
