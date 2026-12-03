@@ -401,10 +401,15 @@ test('delegation waves honor dependencies, parallel limits, and serial file writ
       { id: 'build-b', agent: 'builder', title: 'Build B', objective: 'Implement B.', dependsOn: [] },
     ],
   });
-  assert.equal(twoBuilders.ok, true);
-  const builderWaves = core.coreDelegationWaves(twoBuilders.tasks, 2);
-  assert.equal(builderWaves.waves.length, 2);
-  assert.ok(builderWaves.waves.every(wave => wave.length === 1));
+  assert.equal(twoBuilders.ok, false, 'multiple file-writing Builder tasks are rejected to prevent overlapping mutations');
+
+  const releaseReview = core.coreNormalizeDelegationPlan({
+    tasks: [
+      { id: 'implement', agent: 'builder', title: 'Implement core', objective: 'Implement the approved core flow.', dependsOn: [] },
+      { id: 'release-review', agent: 'release', title: 'Review release', objective: 'Assess release readiness without performing deployment.', dependsOn: ['implement'] },
+    ],
+  });
+  assert.equal(releaseReview.ok, true);
 });
 
 test('delegation block parser reads JSON without accepting unmarked prose', () => {
