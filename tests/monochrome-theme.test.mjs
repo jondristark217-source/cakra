@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const styleStart = html.indexOf('<style>');
+const styleEnd = html.indexOf('</style>', styleStart);
+const css = styleStart >= 0 && styleEnd > styleStart
+  ? html.slice(styleStart + 7, styleEnd)
+  : '';
+
+function hexChannels(hex) {
+  let value = hex.replace(/^#/, '');
+  if (value.length === 3 || value.length === 4) value = [...value.slice(0, 3)].map(part => part + part).join('');
+  if (value.length !== 6 && value.length !== 8) return null;
+  return [0, 2, 4].map(offset => Number.parseInt(value.slice(offset, offset + 2), 16));
+}
+
+function assertNeutral(channels, source) {
+  assert.ok(channels.every(channel => channel === channels[0]),
+    `Non-grayscale color ${source}: RGB(${channels.join(', ')})`);
+}
+
+test('dark and light themes expose the monochrome semantic palette', () => {
+  const roots = [...css.matchAll(/:root\s*\{([^}]*)\}/g)].map(match => match[1]);
+  const lightRoots = [...css.matchAll(/:root\[data-theme="light"\]\s*\{([^}]*)\}/g)].map(match => match[1]);
+  assert.ok(roots.length, 'dark root palette must exist');
+  assert.ok(lightRoots.length, 'light root palette must exist');
+  const dark = roots.at(-1);
+  const light = lightRoots.at(-1);
+  assert.match(dark, /--bg\s*:\s*#000000/i);
+  assert.match(dark, /--text\s*:\s*#f5f5f5/i);
+  assert.match(light, /--bg\s*:\s*#ffffff/i);
+  assert.match(light, /--text\s*:\s*#111111/i);
+  for (const tier of ['01', '02', '03', '04']) {
+    assert.match(dark, new RegExp(`--glass-${tier}-bg\\s*:`), `dark glass tier ${tier} is missing`);
+    assert.match(light, new RegExp(`--glass-${tier}-bg\\s*:`), `light glass tier ${tier} is missing`);
+  }
+});
+
+test('all authored CSS, SVG, and runtime color literals stay strictly grayscale', () => {
+  for (const match of html.matchAll(/#([0-9a-f]{3,8})\b/gi)) {
+    const channels = hexChannels(match[0]);
+    if (channels) assertNeutral(channels, match[0]);
+  }
+  for (const match of html.matchAll(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/gi)) {
+    assertNeutral(match.slice(1, 4).map(Number), match[0]);
+  }
+  for (const match of html.matchAll(/0x([0-9a-f]{6})\b/gi)) {
+    assertNeutral([0, 2, 4].map(offset => Number.parseInt(match[1].slice(offset, offset + 2), 16)), match[0]);
+  }
+});
+
+test('Living Campus derives its lighting and scene background from the active app theme', () => {
+  assert.match(html, /function officeThemePalette\(/);
+  assert.match(html, /officeThemePalette\(office\.theme\)/);
+  assert.match(html, /function officeSetNightMode\(\)/);
+  assert.match(html, /function officeToggleTheme\(\)/);
+  assert.match(html, /else if\(action==='night'\)officeToggleTheme\(\)/);
+});
+
+test('Liquid Glass tiers have blur-safe fallbacks and motion remains accessible', () => {
+  assert.match(css, /--glass-01-blur/);
+  assert.match(css, /--glass-02-blur/);
+  assert.match(css, /--glass-03-blur/);
+  assert.match(css, /--glass-04-blur/);
+  assert.match(css, /@supports not\s*\(backdrop-filter:\s*blur\(1px\)\)/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+});
