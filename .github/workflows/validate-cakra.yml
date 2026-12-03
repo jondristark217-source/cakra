@@ -30,17 +30,17 @@ jobs:
       - name: Test minimal interface and progressive disclosure
         run: node --test tests/minimal-interface.test.mjs
 
-      - name: Test Cakra Central Intelligence, shared memory, and approval policy
-        run: node --test tests/cakra-core.test.mjs
-
       - name: Test monochrome spatial glass design-system requirements
         run: node --test tests/monochrome-theme.test.mjs
 
-      - name: Test NVIDIA Worker proxy security and limits
-        run: node --test tests/nvidia-worker.test.mjs
-
       - name: Test Cakra Living Campus 3D behavior and performance guards
         run: node --test tests/office-campus.test.mjs
+
+      - name: Test Cakra Central Intelligence, shared memory, and approval policy
+        run: node --test tests/cakra-core.test.mjs
+
+      - name: Test NVIDIA Worker proxy security and limits
+        run: node --test tests/nvidia-worker.test.mjs
 
       - name: Check for removed Claude integration and leaked API keys
         shell: bash
