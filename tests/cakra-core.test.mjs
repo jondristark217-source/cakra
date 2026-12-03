@@ -103,6 +103,9 @@ function loadCore() {
     'coreSiasCollaborationLessons',
     'coreOptimizeDelegationPlan',
     'coreSiasSafetyInvariant',
+    'coreNormalizeSiasOrchestration',
+    'coreSiasOrchestrationAdvance',
+    'coreSiasOrchestrationSummary',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -908,4 +911,137 @@ test('SIAS v3 exposes forecast and calibration in the bounded Core dashboard usi
 test('SIAS v3 keeps the shared-memory panel renderer wired alongside forecast output', () => {
   assert.match(html, /const memoryList=root\.querySelector\('#coreSharedMemoryList'\)/);
   assert.match(html, /const forecastList=root\.querySelector\('#coreSiasForecastList'\)/);
+});
+
+
+test('SIAS v4 normalizes orchestration state to a bounded, task-scoped journal', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({
+    missionRuns: [{
+      id: 'mission-v4-normalize',
+      mission: 'Normalize orchestration',
+      status: 'running',
+      delegation: [
+        { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
+        { id: 'review-ui', agent: 'tester', task: 'Review the responsive application shell.', dependsOn: ['build-ui'] },
+      ],
+      orchestration: {
+        version: 4,
+        status: 'running',
+        maxParallel: 99,
+        dispatchCount: 99,
+        blockedTaskIds: ['review-ui', 'unknown-task', 'bad id'],
+        lastDecision: 'untrusted payload',
+        waveHistory: Array.from({ length: 10 }, (_, index) => ({
+          wave: index + 1,
+          taskIds: ['build-ui', 'unknown-task', 'review-ui'],
+          at: 1000 + index,
+        })),
+      },
+    }],
+    activeRunId: 'mission-v4-normalize',
+  });
+
+  const run = state.missionRuns[0];
+  assert.equal(run.orchestration.version, 4);
+  assert.equal(run.orchestration.maxParallel, 2);
+  assert.equal(run.orchestration.dispatchCount, 8);
+  assert.equal(run.orchestration.waveHistory.length, 8);
+  assert.deepEqual(JSON.parse(JSON.stringify(run.orchestration.blockedTaskIds)), ['review-ui']);
+  assert.ok(run.orchestration.waveHistory.every(item => item.taskIds.every(id => ['build-ui', 'review-ui'].includes(id))));
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v4 autonomously dispatches dependency-ready work in bounded dynamic waves', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Orchestrate a bounded mission', 'project-v4', 1000);
+  const plan = [
+    { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review acceptance criteria and interaction coverage.', dependsOn: ['build-ui'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review storage, privacy, and security boundaries.', dependsOn: ['build-ui'] },
+    { id: 'release-check', agent: 'release', task: 'Assess release readiness and identify unverified claims.', dependsOn: ['review-ui', 'review-security'] },
+  ];
+
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 1100));
+  let decision = core.coreSiasOrchestrationAdvance(state, run.id, 1200);
+  assert.equal(decision.status, 'dispatched');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['build-ui']);
+  assert.equal(state.missionRuns[0].delegation.filter(task => task.status === 'running').length, 1);
+
+  core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'completed', 'Builder result verified.', 1300);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 1400);
+  assert.equal(decision.status, 'dispatched');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+  assert.equal(state.missionRuns[0].delegation.filter(task => task.status === 'running').length, 2);
+
+  core.coreUpdateDelegationTask(state, run.id, 'review-ui', 'completed', 'Acceptance review completed.', 1500);
+  core.coreUpdateDelegationTask(state, run.id, 'review-security', 'completed', 'Security review completed.', 1501);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 1600);
+  assert.equal(decision.status, 'dispatched');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['release-check']);
+
+  core.coreUpdateDelegationTask(state, run.id, 'release-check', 'completed', 'Release checklist prepared.', 1700);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 1800);
+  assert.equal(decision.status, 'completed');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), []);
+  const summary = core.coreSiasOrchestrationSummary(state, run.id);
+  assert.equal(summary.status, 'completed');
+  assert.equal(summary.completedCount, 4);
+  assert.equal(summary.failedCount, 0);
+  assert.equal(summary.maxParallel, 2);
+  assert.equal(summary.waveCount, 3);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v4 blocks failed dependency descendants without retrying or reassigning agents', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Respect failed dependencies', 'project-v4-failure', 2000);
+  const plan = [
+    { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review acceptance criteria and interaction coverage.', dependsOn: ['build-ui'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review storage, privacy, and security boundaries.', dependsOn: ['build-ui'] },
+    { id: 'release-check', agent: 'release', task: 'Assess release readiness and identify unverified claims.', dependsOn: ['review-ui', 'review-security'] },
+  ];
+  core.coreSetDelegationPlan(state, run.id, plan, 2100);
+  let decision = core.coreSiasOrchestrationAdvance(state, run.id, 2200);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['build-ui']);
+  core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'completed', 'Builder completed.', 2300);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 2400);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+  core.coreUpdateDelegationTask(state, run.id, 'review-ui', 'failed', 'Acceptance review failed.', 2500);
+  core.coreUpdateDelegationTask(state, run.id, 'review-security', 'completed', 'Security review completed.', 2501);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 2600);
+
+  assert.equal(decision.status, 'attention');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), []);
+  const tasks = state.missionRuns[0].delegation;
+  assert.equal(tasks.find(task => task.id === 'release-check').status, 'skipped');
+  assert.equal(tasks.find(task => task.id === 'review-ui').agent, 'tester');
+  assert.equal(tasks.find(task => task.id === 'review-ui').status, 'failed');
+  assert.equal(core.coreSiasOrchestrationSummary(state, run.id).failedCount, 1);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v4 halts scheduling when the hard-pinned bounded safety invariant is broken', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Fail closed on safety drift', 'project-v4-safe', 3000);
+  core.coreSetDelegationPlan(state, run.id, core.coreDefaultDelegationPlan(), 3100);
+  state.sias.mode = 'unbounded';
+
+  const decision = core.coreSiasOrchestrationAdvance(state, run.id, 3200);
+  assert.equal(decision.status, 'halted');
+  assert.equal(decision.reason, 'safety_invariant_failed');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), []);
+  assert.equal(run.delegation.every(task => task.status === 'pending'), true);
+});
+
+test('SIAS v4 is wired into mission execution and a text-safe orchestration dashboard', () => {
+  assert.match(html, /id="coreSiasOrchestrationList"/);
+  assert.match(html, /coreSiasOrchestrationSummary\(S\.core/);
+  assert.match(html, /coreSiasOrchestrationAdvance\(S\.core,journalRun\.id/);
+  assert.doesNotMatch(html, /const delegationWaves=coreDelegationWaves\(delegationPlan,2\)/);
+  assert.match(html, /orchestrationList[^;]*textContent/);
 });
