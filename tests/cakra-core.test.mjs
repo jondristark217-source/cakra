@@ -318,25 +318,29 @@ test('dynamic delegation validates bounded tasks, allowed agents, and dependency
   assert.ok(plan);
   assert.equal(plan.length, 4);
   assert.equal(plan.map(task => task.id).join(','), 'build-ui,review-ui,review-security,release-check');
-  assert.deepEqual(plan[3].dependsOn, ['review-ui', 'review-security']);
+  assert.equal(plan[3].dependsOn.join(','), 'review-ui,review-security');
   assert.ok(plan.every(task => task.status === 'pending'));
 });
 
 test('dynamic delegation rejects cycles, missing dependencies, duplicate ids, and unsafe agent roles', () => {
   const core = loadCore();
   assert.equal(core.coreValidateDelegationPlan([
-    { id: 'a', agent: 'builder', task: 'Build the first component.', dependsOn: ['b'] },
-    { id: 'b', agent: 'tester', task: 'Review the first component.', dependsOn: ['a'] },
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.', dependsOn: ['task-b'] },
+    { id: 'task-b', agent: 'tester', task: 'Review the first component.', dependsOn: ['task-a'] },
   ]), null);
   assert.equal(core.coreValidateDelegationPlan([
-    { id: 'a', agent: 'builder', task: 'Build the first component.', dependsOn: ['missing'] },
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.', dependsOn: ['task-missing'] },
   ]), null);
   assert.equal(core.coreValidateDelegationPlan([
     { id: 'same', agent: 'builder', task: 'Build the first component.' },
     { id: 'same', agent: 'tester', task: 'Review the first component.' },
   ]), null);
   assert.equal(core.coreValidateDelegationPlan([
-    { id: 'a', agent: 'release', task: 'Deploy directly to production.' },
+    { id: 'task-a', agent: 'release', task: 'Deploy directly to production.' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.' },
+    { id: 'task-b', agent: 'builder', task: 'Build the second component.' },
   ]), null);
 });
 
@@ -347,10 +351,10 @@ test('dynamic delegation bounds plan size and task text before agents receive it
   }));
   assert.equal(core.coreValidateDelegationPlan(tooMany), null);
   assert.equal(core.coreValidateDelegationPlan([
-    { id: 'a', agent: 'builder', task: 'short' },
+    { id: 'task-a', agent: 'builder', task: 'short' },
   ]), null);
   assert.equal(core.coreValidateDelegationPlan([
-    { id: 'a', agent: 'builder', task: 'x'.repeat(501) },
+    { id: 'task-a', agent: 'builder', task: 'x'.repeat(501) },
   ]), null);
 });
 
