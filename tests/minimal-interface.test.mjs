@@ -60,18 +60,18 @@ test('mission, agent, safety, 3D, studio, editor, and release capabilities remai
 
 
 test('HTML syntax highlighting never re-tokenizes its generated span markup', () => {
-  const match = html.match(/function syntaxHTML\\(source,file\\)\\{[\\s\\S]*?\\n\\}/);
+  const match = html.match(/function syntaxHTML\(source,file\)\{[\s\S]*?\n\}/);
   assert.ok(match, 'syntaxHTML must exist');
   const context = { esc: value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])) };
   vm.runInNewContext(match[0] + ';globalThis.highlight = syntaxHTML;', context);
-  const rendered = context.highlight('<!doctype html>\\n<html lang="id" class="app">\\n</html>', 'index.html');
-  assert.match(rendered, /&lt;<span class="tok-tag">html<\\/span>/);
-  assert.match(rendered, /<span class="tok-property">lang<\\/span>=<span class="tok-string">"id"<\\/span>/);
-  assert.doesNotMatch(rendered, /<span\\s+<span/);
+  const rendered = context.highlight('<!doctype html>\n<html lang="id" class="app">\n</html>', 'index.html');
+  assert.match(rendered, /&lt;<span class="tok-tag">html<\/span>/);
+  assert.match(rendered, /<span class="tok-property">lang<\/span>=<span class="tok-string">"id"<\/span>/);
+  assert.doesNotMatch(rendered, /<span\s+<span/);
 });
 
 test('JavaScript and CSS syntax highlighting never corrupts generated markup', () => {
-  const match = html.match(/function syntaxHTML\\(source,file\\)\\{[\\s\\S]*?\\n\\}/);
+  const match = html.match(/function syntaxHTML\(source,file\)\{[\s\S]*?\n\}/);
   assert.ok(match, 'syntaxHTML must exist');
   const context = { esc: value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])) };
   vm.runInNewContext(match[0] + ';globalThis.highlight = syntaxHTML;', context);
@@ -80,14 +80,14 @@ test('JavaScript and CSS syntax highlighting never corrupts generated markup', (
     ['style.css', '.app { color: red; content: "hello"; }']
   ]) {
     const rendered = context.highlight(source, file);
-    assert.doesNotMatch(rendered, /<span\\s+<span/, file + ' generated syntax markup must remain valid');
+    assert.doesNotMatch(rendered, /<span\s+<span/, file + ' generated syntax markup must remain valid');
     assert.match(rendered, /tok-string/, file + ' string highlighting should remain available');
   }
 });
 
 test('project name is not duplicated in the compact header and remains renameable from the menu', () => {
   assert.ok(html.includes('.project-name{display:none!important}'), 'the inline duplicate project-name input should be visually removed');
-  assert.match(html, /function showRenameProject\\(/);
+  assert.match(html, /function showRenameProject\(/);
   assert.ok(html.includes("if(action==='rename'){showRenameProject();return}"));
   assert.ok(html.includes("if(kind==='rename')"));
 });
