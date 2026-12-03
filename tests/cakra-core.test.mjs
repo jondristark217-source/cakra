@@ -1604,7 +1604,7 @@ function makeSiasV8Fixture(core, projectId='project-v8') {
       agent: 'model-supplied-role-must-be-ignored',
       taskId: 'model-supplied-task-must-be-ignored',
     };
-    const block = '<<<SIAS8_ASSESSMENT>>>\\n' + JSON.stringify(payload) + '\\n<<<END_SIAS8_ASSESSMENT>>>';
+    const block = '<<<SIAS8_ASSESSMENT>>>\n' + JSON.stringify(payload) + '\n<<<END_SIAS8_ASSESSMENT>>>';
     const completedAt = task.startedAt + 100;
     core.coreUpdateDelegationTask(state, run.id, task.id, 'completed', 'Ringkasan output singkat.', completedAt, block);
     return task;

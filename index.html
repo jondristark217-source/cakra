@@ -1560,8 +1560,9 @@ function coreSiasDeliberationEvaluate(candidates,delegation=[],runStatus='runnin
 }
 function coreSiasDeliberationSnapshot(raw,delegation=[],runStatus='running',finishedAt=0){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){const empty=coreSiasDeliberationEmpty();return ['stopped','interrupted'].includes(runStatus)?{...empty,status:'excluded'}:empty;}
- const final=Number(raw.evaluatedAt)>0,policyStatus=runStatus==='running'?'running':final?runStatus:'running';
- const at=final?Number(raw.evaluatedAt):Math.max(0,Number(finishedAt)||0);
+ const final=Number(raw.evaluatedAt)>0;
+ const policyStatus=['stopped','interrupted'].includes(runStatus)?runStatus:runStatus==='running'?'running':final?runStatus:'running';
+ const at=final?Number(raw.evaluatedAt):['stopped','interrupted'].includes(runStatus)?0:Math.max(0,Number(finishedAt)||0);
  const evaluated=coreSiasDeliberationEvaluate(raw.candidates,delegation,policyStatus,at);
  return {...evaluated,topic:coreCleanText(raw.topic,320),evaluatedAt:final?evaluated.evaluatedAt:0};
 }
@@ -1595,8 +1596,9 @@ function coreSiasDeliberationInvariant(state){
  const policy=state&&state.sias&&state.sias.deliberation;
  if(!policy||policy.version!==8||typeof policy.enabled!=='boolean'||policy.minParticipants!==3||policy.agreementThreshold!==75||policy.maxAssessments!==4||policy.maxCandidates!==8||policy.maxEvidenceRefs!==8||policy.maxConcerns!==6||policy.maxHistory!==12)return false;
  return (Array.isArray(state.missionRuns)?state.missionRuns:[]).every(run=>{
-  if(!run||typeof run!=='object'||!run.deliberation||!Array.isArray(run.delegation))return false;
-  const expected=coreSiasDeliberationSnapshot(run.deliberation,run.delegation,run.status,run.finishedAt);
+  if(!run||typeof run!=='object'||!run.deliberation)return false;
+  const delegation=Array.isArray(run.delegation)?run.delegation:[];
+  const expected=coreSiasDeliberationSnapshot(run.deliberation,delegation,run.status,run.finishedAt);
   return JSON.stringify(run.deliberation)===JSON.stringify(expected);
  });
 }
