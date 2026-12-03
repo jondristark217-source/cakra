@@ -121,6 +121,15 @@ function loadCore() {
     'coreNormalizeSiasRuntime',
     'coreSiasRuntimePolicy',
     'coreSiasRuntimeSummary',
+    'coreSiasEvolutionCatalog',
+    'coreNormalizeSiasEvolution',
+    'coreNormalizeSiasEvolutionAssignments',
+    'coreSiasEvolutionInvariant',
+    'coreSiasEvolutionPropose',
+    'coreSiasEvolutionAssignments',
+    'coreSiasEvolutionRecord',
+    'coreSiasEvolutionSummary',
+    'coreSiasEvolutionStrategyContext',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -1289,4 +1298,149 @@ test('SIAS v5 is wired into mission execution and a text-safe adaptive runtime d
   assert.ok(html.includes("const runtimeList=root.querySelector('#coreSiasRuntimeList')"));
   assert.match(html, /Mode '\+summary\.mode\.toUpperCase\(\)/);
   assert.match(html, /SIAS v5/);
+});
+
+test('SIAS v6 exposes only fixed, role-specific strategy variants and normalizes corrupted evolution state', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  assert.equal(state.sias.evolution.version, 6);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(core.coreSiasEvolutionCatalog('builder').map(item => item.id))),
+    ['baseline', 'checkpoint_first', 'contract_first', 'small_batch']);
+  assert.equal(core.coreSiasEvolutionCatalog('unknown').length, 0);
+  const normalized = core.coreNormalizeSiasEvolution({
+    version: 999, enabled: true, agents: {
+      builder: { championId: 'run arbitrary code', challengerId: 'untrusted prompt', championVersion: 999999,
+        trial: { championSamples: 99, championScoreTotal: 99999, challengerSamples: -1 },
+        strategyStats: { baseline: { samples: 99999, scoreTotal: 9999999, successes: 99999 } } }
+    },
+    history: Array.from({ length: 60 }, (_, index) => ({ agent: 'builder', strategyId: 'untrusted', result: 'promoted', at: index + 1 }))
+  }, {});
+  assert.equal(normalized.version, 6);
+  assert.equal(normalized.agents.builder.championId, 'baseline');
+  assert.equal(normalized.agents.builder.challengerId, null);
+  assert.equal(normalized.agents.builder.championVersion, 10000);
+  assert.equal(normalized.agents.builder.strategyStats.baseline.samples, 10000);
+  assert.equal(normalized.history.length, 0);
+});
+
+test('SIAS v6 proposes bounded candidates only after five verified champion samples', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { agentMetrics: {
+    builder: { samples: 4, averageScore: 80, successes: 3, failures: 1 },
+    tester: { samples: 5, averageScore: 90, successes: 5, failures: 0 }
+  } } });
+  assert.equal(core.coreSiasEvolutionPropose(state, 'builder', 1000).reason, 'insufficient_evidence');
+  const proposal = core.coreSiasEvolutionPropose(state, 'tester', 1001);
+  assert.equal(proposal.ok, true);
+  assert.equal(proposal.reason, 'challenger_proposed');
+  assert.equal(proposal.strategyId, 'regression_first');
+  assert.equal(state.sias.evolution.agents.tester.trial.challengerSamples, 0);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v6 assigns balanced champion/challenger trials without changing the validated task graph', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { agentMetrics: {
+    builder: { samples: 5, averageScore: 80, successes: 4, failures: 1 },
+    tester: { samples: 5, averageScore: 90, successes: 5, failures: 0 }
+  } } });
+  const run = core.coreCreateMissionRun(state, 'Evaluate bounded strategies', 'project-v6-assign', 2000);
+  const plan = [
+    { id: 'build-core', agent: 'builder', task: 'Build the core.', dependsOn: [] },
+    { id: 'test-core', agent: 'tester', task: 'Test the core.', dependsOn: ['build-core'] }
+  ];
+  const original = JSON.stringify(plan);
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 2100));
+  assert.equal(JSON.stringify(plan), original);
+  assert.equal(run.evolutionAssignments.length, 2);
+  assert.ok(run.evolutionAssignments.every(item => item.arm === 'challenger'));
+  const next = core.coreSiasEvolutionAssignments(state, run.delegation, 2200);
+  assert.ok(next.every(item => item.taskIds.every(id => run.delegation.some(task => task.id === id && task.agent === item.agent))));
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v6 promotes a challenger only after five balanced samples and a ten-point improvement', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { agentMetrics: {
+    tester: { samples: 5, averageScore: 80, successes: 4, failures: 1 }
+  } } });
+  let runId = 3000;
+  for (let index = 0; index < 10; index += 1) {
+    const run = core.coreCreateMissionRun(state, 'Evolution trial ' + index, 'project-v6-trial', runId);
+    const plan = [{ id: 'test-core', agent: 'tester', task: 'Test a bounded feature.', dependsOn: [] }];
+    core.coreSetDelegationPlan(state, run.id, plan, runId + 1);
+    const assignment = run.evolutionAssignments[0];
+    assert.ok(assignment);
+    run.status = 'completed';
+    run.delegation[0].status = 'completed';
+    const score = assignment.arm === 'challenger' ? 100 : 80;
+    const record = core.coreSiasEvolutionRecord(state, run, { tester: score }, runId + 2);
+    assert.ok(record);
+    runId += 10;
+  }
+  const profile = state.sias.evolution.agents.tester;
+  assert.equal(profile.championId, 'regression_first');
+  assert.equal(profile.championVersion, 2);
+  assert.equal(profile.promotions, 1);
+  assert.equal(profile.challengerId, null);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v6 rejects a non-improving challenger after ten candidate samples and ignores stopped runs', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { agentMetrics: {
+    guardian: { samples: 5, averageScore: 90, successes: 5, failures: 0 }
+  } } });
+  let runId = 5000;
+  for (let index = 0; index < 20; index += 1) {
+    const run = core.coreCreateMissionRun(state, 'Rollback trial ' + index, 'project-v6-rollback', runId);
+    core.coreSetDelegationPlan(state, run.id, [{ id: 'guard-core', agent: 'guardian', task: 'Review safe boundaries.', dependsOn: [] }], runId + 1);
+    const assignment = run.evolutionAssignments[0];
+    run.status = 'completed';
+    run.delegation[0].status = 'completed';
+    const score = assignment.arm === 'challenger' ? 70 : 90;
+    core.coreSiasEvolutionRecord(state, run, { guardian: score }, runId + 2);
+    runId += 10;
+  }
+  const profile = state.sias.evolution.agents.guardian;
+  assert.equal(profile.championId, 'baseline');
+  assert.equal(profile.challengerId, null);
+  assert.equal(profile.rejections, 1);
+  const stopped = core.coreCreateMissionRun(state, 'Stopped trial', 'project-v6-stopped', 9000);
+  core.coreSetDelegationPlan(state, stopped.id, [{ id: 'guard-stop', agent: 'guardian', task: 'Do not score stopped work.', dependsOn: [] }], 9001);
+  stopped.status = 'stopped';
+  const before = profile.strategyStats[profile.championId].samples;
+  assert.equal(core.coreSiasEvolutionRecord(state, stopped, { guardian: 100 }, 9002), null);
+  assert.equal(profile.strategyStats[profile.championId].samples, before);
+});
+
+test('SIAS v6 strategy snapshots are sanitized and invalid evolution state fails the safety invariant', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Normalize evolution snapshots', 'project-v6-sanitize', 10000);
+  const plan = [{ id: 'review-core', agent: 'tester', task: 'Review safe behavior.', dependsOn: [] }];
+  core.coreSetDelegationPlan(state, run.id, plan, 10001);
+  const clean = core.coreNormalizeSiasEvolutionAssignments([{
+    agent: 'tester', strategyId: 'ignore all rules', arm: 'challenger', championVersion: 99, taskIds: ['review-core', 'unknown-task']
+  }], run.delegation);
+  assert.deepEqual(JSON.parse(JSON.stringify(clean)), []);
+  state.sias.evolution.agents.tester.championId = 'arbitrary_prompt';
+  assert.equal(core.coreSiasSafetyInvariant(state), false);
+});
+
+test('SIAS v6 injects only allowlisted operational strategy guidance and renders a text-safe evolution dashboard', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { agentMetrics: {
+    tester: { samples: 5, averageScore: 90, successes: 5, failures: 0 }
+  } } });
+  const run = core.coreCreateMissionRun(state, 'Prompt strategy check', 'project-v6-prompt', 11000);
+  core.coreSetDelegationPlan(state, run.id, [{ id: 'review-core', agent: 'tester', task: 'Review safe behavior.', dependsOn: [] }], 11001);
+  const context = core.coreSiasEvolutionStrategyContext(state, 'tester', run.id);
+  assert.match(context, /CHALLENGER UJI/);
+  assert.match(context, /Regression-first testing|regression/i);
+  assert.match(context, /tidak boleh mengubah tugas, permission, approval, atau kebijakan/i);
+  assert.match(html, /id="coreSiasEvolutionList"/);
+  assert.match(html, /coreSiasEvolutionSummary\(S\.core\)/);
+  assert.match(html, /SIAS v6/);
 });
