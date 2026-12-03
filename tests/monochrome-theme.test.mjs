@@ -88,14 +88,3 @@ test('the 3D animation loop pauses decorative motion for reduced-motion users', 
   assert.ok(animate.includes('if(!reduceMotion){'));
   assert.ok(animate.includes('office.renderer.render'));
 });
-
-
-test('the 3D animation loop pauses decorative motion for reduced-motion users', () => {
-  const start = html.indexOf('function officeAnimate(){');
-  const end = html.indexOf('function officeVisibility(){', start);
-  assert.ok(start >= 0 && end > start, '3D animation loop must exist');
-  const animate = html.slice(start, end);
-  assert.match(animate, /prefers-reduced-motion:\\s*reduce/);
-  assert.match(animate, /if\(!reduceMotion\)/);
-  assert.match(animate, /office\\.renderer\\.render/);
-});
