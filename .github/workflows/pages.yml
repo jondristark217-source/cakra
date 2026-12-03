@@ -1,4 +1,5 @@
 name: Deploy Cakra to GitHub Pages
+run-name: Deploy Cakra Pages · ${{ github.sha }}
 
 on:
   push:
