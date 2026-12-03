@@ -937,7 +937,8 @@ function coreNormalizeState(raw){
   const scores={};siasAgents.forEach(agent=>{if(Number.isFinite(Number(item.agentScores&&item.agentScores[agent])))scores[agent]=Math.max(0,Math.min(100,Number(item.agentScores[agent])))});
   return {runId:coreCleanText(item.runId,100),status:runStatuses.includes(item.status)?item.status:'attention',at:Number(item.at)||0,agentScores:scores};
  }).filter(item=>item.runId).slice(-40);
- const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory};
+ const strategyHistory=(Array.isArray(savedSias.strategyHistory)?savedSias.strategyHistory:[]).filter(item=>item&&typeof item==='object').map(item=>({at:Number(item.at)||0,reason:coreCleanText(item.reason,80),order:(Array.isArray(item.order)?item.order:[]).map(value=>coreCleanText(value,48)).slice(0,8)})).slice(-40);
+ const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory,strategyHistory};
  return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,sias,activeRunId:active?active.id:null};
 }
 function coreOrderDelegationTasks(tasks){
@@ -998,18 +999,17 @@ function coreSiasAgentScore(state,agent){
 function coreRecordMissionOutcome(state,runId,now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!state.sias)return null;
  const run=state.missionRuns.find(item=>item.id===runId);
- if(!run||!['completed','attention','failed','stopped','interrupted'].includes(run.status)||run.siasRecordedAt)return null;
+ if(!run||!['completed','attention','failed'].includes(run.status)||run.siasRecordedAt||!coreSiasSafetyInvariant(state))return null;
  const agents=['architect','builder','tester','guardian','release','report'];
  const stageScore=stage=>{
-  if(!stage||!['completed','failed','skipped'].includes(stage.status))return null;
+  if(!stage||!['completed','failed'].includes(stage.status))return null;
   if(stage.status==='failed')return 0;
-  if(stage.status==='skipped')return 50;
   return Math.max(0,100-Math.max(0,(Number(stage.attempts)||1)-1)*10);
  };
  const scores={};
  agents.forEach(agent=>{
-  const tasks=(Array.isArray(run.delegation)?run.delegation:[]).filter(task=>task.agent===agent&&['completed','failed','skipped'].includes(task.status));
-  let values=tasks.map(task=>task.status==='completed'?100:task.status==='failed'?0:50);
+  const tasks=(Array.isArray(run.delegation)?run.delegation:[]).filter(task=>task.agent===agent&&['completed','failed'].includes(task.status));
+  let values=tasks.map(task=>task.status==='completed'?100:0);
   if(!values.length){
    const stage=(run.stages||[]).find(item=>item.id===agent);
    const value=stageScore(stage);
@@ -1056,7 +1056,12 @@ function coreOptimizeDelegationPlan(state,rawPlan,now=Date.now()){
  const plan=ordered.map(task=>({...task,dependsOn:task.dependsOn.slice()}));
  const safe=coreValidateDelegationPlan(plan);
  if(!safe||safe.length!==baseline.length)return {plan:baseline,adaptive:false,reason:'safe_fallback',at:Number(now)||Date.now()};
- return {plan:safe,adaptive:true,reason:'evidence_ranked_independent_tasks',at:Number(now)||Date.now()};
+ const changed=safe.some((task,index)=>task.id!==baseline[index].id);
+ if(!changed)return {plan:baseline,adaptive:false,reason:'baseline_order_retained',at:Number(now)||Date.now()};
+ const at=Number(now)||Date.now();
+ state.sias.strategyHistory.push({at,reason:'evidence_ranked_independent_tasks',order:safe.map(task=>task.agent+':'+task.id)});
+ state.sias.strategyHistory=state.sias.strategyHistory.slice(-40);
+ return {plan:safe,adaptive:true,reason:'evidence_ranked_independent_tasks',at};
 }
 function extractDelegationPlan(text){
  const match=String(text||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
