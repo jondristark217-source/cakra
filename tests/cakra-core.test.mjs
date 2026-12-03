@@ -904,3 +904,8 @@ test('SIAS v3 exposes forecast and calibration in the bounded Core dashboard usi
   assert.match(html, /Estimasi historis/);
   assert.match(html, /Prediksi misi/);
 });
+
+test('SIAS v3 keeps the shared-memory panel renderer wired alongside forecast output', () => {
+  assert.match(html, /const memoryList=root\.querySelector\('#coreSharedMemoryList'\)/);
+  assert.match(html, /const forecastList=root\.querySelector\('#coreSiasForecastList'\)/);
+});
