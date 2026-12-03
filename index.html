@@ -580,7 +580,7 @@ html,body{background:var(--bg);color:var(--text)}
 .core-console-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .core-console-panel[hidden]{display:none}
 .core-panel-title{margin:0 0 8px;font:600 10px var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
-.core-memory-list,.core-approval-list,.core-event-list,.core-mission-list{display:grid;gap:7px;max-height:230px;overflow:auto}
+.core-memory-list,.core-approval-list,.core-event-list,.core-mission-list{display:grid;gap:7px;max-height:230px;overflow:auto}.core-delegation-list{display:grid;gap:6px;margin-top:8px;padding-left:10px;border-left:1px solid var(--line)}.core-delegation-item{padding:7px 9px;border-radius:9px;background:var(--surface-2);min-width:0}.core-delegation-item p{margin:3px 0;font-size:11px}.core-delegation-item small{display:block;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .core-memory-item,.core-approval-item,.core-event-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
 .core-memory-copy,.core-approval-copy{min-width:0;flex:1}
 .core-memory-copy small,.core-approval-copy small,.core-event-item small{display:block;color:var(--muted);font:9px var(--mono)}
@@ -919,6 +919,7 @@ function coreNormalizeState(raw){
   currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
   startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
   summary:safeJournalText(item.summary),
+  delegation:(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder',task:coreCleanText(task.task,500),dependsOn:(Array.isArray(task.dependsOn)?task.dependsOn:[]).map(value=>coreCleanText(value,40)).slice(0,6),status:['pending','running','completed','failed','skipped'].includes(task.status)?task.status:'pending',result:safeJournalText(task.result)})).filter(task=>task.id&&task.task),
   stages:missionStageIds.map(stageId=>{
    const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
    return {id:stageId,status:stageStatuses.includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(10,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
@@ -926,6 +927,68 @@ function coreNormalizeState(raw){
  })).filter(item=>item.id&&item.mission).slice(-24);
  const active=missionRuns.find(item=>item.id===source.activeRunId&&item.status==='running');
  return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,activeRunId:active?active.id:null};
+}
+function coreOrderDelegationTasks(tasks){
+ if(!Array.isArray(tasks)||!tasks.length||tasks.length>8)return null;
+ const byId=new Map(tasks.map(task=>[task.id,task]));
+ const indegree=new Map(tasks.map(task=>[task.id,task.dependsOn.length]));
+ const ordered=[];
+ while(ordered.length<tasks.length){
+  const next=tasks.find(task=>!ordered.some(done=>done.id===task.id)&&indegree.get(task.id)===0);
+  if(!next)return null;
+  ordered.push(next);
+  tasks.forEach(task=>{if(task.dependsOn.includes(next.id))indegree.set(task.id,indegree.get(task.id)-1)});
+ }
+ return ordered;
+}
+function coreValidateDelegationPlan(raw){
+ if(!Array.isArray(raw)||raw.length<1||raw.length>8)return null;
+ const allowedAgents=['builder','tester','guardian','release'];
+ const ids=new Set();
+ const tasks=[];
+ for(const item of raw){
+  if(!item||typeof item!=='object'||Array.isArray(item))return null;
+  if(typeof item.id!=='string'||item.id.length>40||typeof item.agent!=='string'||typeof item.task!=='string'||item.task.length>500)return null;
+  if(item.dependsOn!==undefined&&!Array.isArray(item.dependsOn))return null;
+  const id=coreCleanText(item.id,40);
+  const agent=coreCleanText(item.agent,20).toLowerCase();
+  const task=coreCleanText(item.task,500);
+  if(!/^[a-z][a-z0-9-]{1,39}$/.test(id)||ids.has(id)||!allowedAgents.includes(agent)||task.length<12)return null;
+  if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt/i.test(task))return null;
+  const dependsOn=Array.isArray(item.dependsOn)?item.dependsOn.map(value=>coreCleanText(value,40)):[];
+  if(dependsOn.length>6||new Set(dependsOn).size!==dependsOn.length||dependsOn.includes(id))return null;
+  ids.add(id);tasks.push({id,agent,task,dependsOn,status:'pending',result:''});
+ }
+ if(tasks.some(task=>task.dependsOn.some(id=>!ids.has(id)))||tasks.filter(task=>task.agent==='builder').length!==1)return null;
+ return coreOrderDelegationTasks(tasks);
+}
+function coreDefaultDelegationPlan(){
+ return coreValidateDelegationPlan([
+  {id:'implement-core',agent:'builder',task:'Implement the application from the approved architecture and acceptance criteria.'},
+  {id:'review-acceptance',agent:'tester',task:'Review acceptance criteria, interaction coverage, and likely usability edge cases.',dependsOn:['implement-core']},
+  {id:'review-security',agent:'guardian',task:'Review client-side data handling, input safety, storage, and external network boundaries.',dependsOn:['implement-core']},
+  {id:'review-release',agent:'release',task:'Assess release readiness and list claims or deployment steps that remain unverified.',dependsOn:['review-acceptance','review-security']}
+ ]);
+}
+function extractDelegationPlan(text){
+ const match=String(text||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
+ if(!match)return null;
+ const raw=match[1].trim();
+ try{return coreValidateDelegationPlan(JSON.parse(raw))}catch(error){return null}
+}
+function coreSetDelegationPlan(state,runId,plan,now=Date.now()){
+ if(!state||!Array.isArray(state.missionRuns)||!Array.isArray(plan))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run)return null;
+ const validated=coreValidateDelegationPlan(plan);if(!validated)return null;
+ run.delegation=validated.map(task=>({...task,status:'pending',result:''}));run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return run.delegation;
+}
+function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.now()){
+ const allowed=['running','completed','failed','skipped'];
+ if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run||!Array.isArray(run.delegation))return null;
+ const task=run.delegation.find(item=>item.id===taskId);if(!task)return null;
+ task.status=status;task.result=coreCleanText(result,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return task;
 }
 function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
  if(!state||typeof state!=='object')return null;
@@ -1074,7 +1137,7 @@ function renderCoreOverview(){
  if(missionList){missionList.replaceChildren();const runs=(S.core.missionRuns||[]).slice().reverse().slice(0,8);if(!runs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada riwayat misi. Setiap misi akan menyimpan checkpoint dan hasil akhir di sini.';missionList.append(empty)}
   const labels={architect:'Arsitek',builder:'Pembangun',tester:'Penguji',guardian:'Penjaga',release:'Rilis',report:'Laporan'};
   const statuses={running:'BERJALAN',completed:'SELESAI',attention:'PERLU PERHATIAN',failed:'GAGAL',stopped:'DIHENTIKAN',interrupted:'TERPUTUS'};
-  runs.forEach(run=>{const row=document.createElement('article');row.className='core-event-item';const copy=document.createElement('div');copy.className='core-memory-copy';const meta=document.createElement('small');meta.textContent=(statuses[run.status]||run.status.toUpperCase())+' · '+new Date(run.updatedAt||run.startedAt).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});const body=document.createElement('p');body.textContent=run.mission;const progress=document.createElement('small');const done=run.stages.filter(stage=>['completed','skipped'].includes(stage.status)).length;const current=labels[run.currentStage]||run.currentStage;progress.textContent=done+'/'+run.stages.length+' tahap selesai · '+current+(run.summary?' · '+run.summary:'');copy.append(meta,body,progress);row.append(copy);missionList.append(row)})}
+  runs.forEach(run=>{const row=document.createElement('article');row.className='core-event-item';const copy=document.createElement('div');copy.className='core-memory-copy';const meta=document.createElement('small');meta.textContent=(statuses[run.status]||run.status.toUpperCase())+' · '+new Date(run.updatedAt||run.startedAt).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});const body=document.createElement('p');body.textContent=run.mission;const progress=document.createElement('small');const done=run.stages.filter(stage=>['completed','skipped'].includes(stage.status)).length;const current=labels[run.currentStage]||run.currentStage;progress.textContent=done+'/'+run.stages.length+' tahap selesai · '+current+(run.summary?' · '+run.summary:'');copy.append(meta,body,progress);row.append(copy);if(Array.isArray(run.delegation)&&run.delegation.length){const delegated=document.createElement('div');delegated.className='core-delegation-list';run.delegation.forEach(task=>{const item=document.createElement('div');item.className='core-delegation-item';const taskMeta=document.createElement('small');taskMeta.textContent=(labels[task.agent]||task.agent)+' · '+task.status.toUpperCase()+' · '+task.id;const taskBody=document.createElement('p');taskBody.textContent=task.task;item.append(taskMeta,taskBody);if(task.result){const result=document.createElement('small');result.textContent=task.result;item.append(result)}delegated.append(item)});row.append(delegated)}missionList.append(row)})}
  const eventList=root.querySelector('#coreEventList');
  if(eventList){eventList.replaceChildren();if(!S.core.events.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Aktivitas Core akan muncul di sini.';eventList.append(empty)}
   S.core.events.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-event-item';const meta=document.createElement('small');meta.textContent=item.agent+' · '+new Date(item.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});const body=document.createElement('p');body.textContent=item.message;row.append(meta,body);eventList.append(row)})}
@@ -1705,7 +1768,7 @@ function appendPersonalContext(agent='builder'){return ckPre(agent)}
 function saveMissionSnapshot(label){const project=current();project.versions=Array.isArray(project.versions)?project.versions:[];project.versions.push({label:'Sebelum misi: '+String(label).slice(0,70),at:Date.now(),files:structuredCloneSafe(project.files),activeFile:project.meta?.activeFile||activeFile,spec:project.spec||'',tests:structuredCloneSafe(project.tests||[])});project.versions=project.versions.slice(-5);persist()}
 function safeModelFilename(name){const value=String(name||'').trim();if(!/^[\w.-]+\.\w+$/.test(value)||value.includes('..'))return null;return value}
 function safeTestSelector(sel){return typeof sel==='string'&&/^(?:[a-z][\w-]*)?\[data-testid=(?:"[\w.-]{1,80}"|'[\w.-]{1,80}'|[\w.-]{1,80})\]$/i.test(sel)}
-function extractTestSpec(text){const m=String(text).match(/<<<TESTS>>>\s*([\s\S]*?)(?:<<<ENDTESTS>>>|<<<END>>>|$)/i);if(!m)return [];let raw=m[1].trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim();const start=raw.indexOf('['),end=raw.lastIndexOf(']');if(start<0||end<start)return [];try{const arr=JSON.parse(raw.slice(start,end+1));if(!Array.isArray(arr))return [];return arr.slice(0,8).filter(x=>x&&typeof x==='object'&&((x.do==='wait'&&Number.isFinite(Number(x.ms)))||(x.do==='fill'&&safeTestSelector(x.sel))||(x.do==='click'&&x.safe===true&&safeTestSelector(x.sel))||(['exists','text','count'].includes(x.expect)&&safeTestSelector(x.sel))))}catch(e){return []}}
+function extractTestSpec(text){const m=String(text).match(/<<<TESTS>>>\s*([\s\S]*?)(?:<<<ENDTESTS>>>|<<<DELEGATION>>>|<<<END>>>|$)/i);if(!m)return [];let raw=m[1].trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim();const start=raw.indexOf('['),end=raw.lastIndexOf(']');if(start<0||end<start)return [];try{const arr=JSON.parse(raw.slice(start,end+1));if(!Array.isArray(arr))return [];return arr.slice(0,8).filter(x=>x&&typeof x==='object'&&((x.do==='wait'&&Number.isFinite(Number(x.ms)))||(x.do==='fill'&&safeTestSelector(x.sel))||(x.do==='click'&&x.safe===true&&safeTestSelector(x.sel))||(['exists','text','count'].includes(x.expect)&&safeTestSelector(x.sel))))}catch(e){return []}}
 function applyAgentFiles(output){const text=String(output);let changed=[],errors=[];const fileRE=/<<<FILE:\s*([^\r\n>]+)>>>\s*([\s\S]*?)<<<END>>>/g;let match;while((match=fileRE.exec(text))){const name=safeModelFilename(match[1]);if(!name||RELEASE_EXCLUDED.has(name.toLowerCase())){errors.push('Nama berkas ditolak atau termasuk dokumen rilis yang dikelola terpisah: '+match[1]);continue}if(changed.length>=5&&!Object.hasOwn(current().files,name)&&Object.keys(appSourceFiles()).length>=5){errors.push('Batas 5 berkas keluaran tercapai.');continue}const body=match[2].replace(/^\r?\n/,'').replace(/\r?\n$/,'');if(body.split('\n').length>350){errors.push(name+' melebihi 350 baris.');continue}current().files[name]=body;current().meta.lastTest=null;current().meta.lastScan=null;changed.push(name)}
  const editRE=/<<<EDIT:\s*([^\r\n>]+)>>>\s*<<<FIND>>>\s*([\s\S]*?)<<<REPLACE>>>\s*([\s\S]*?)<<<END>>>/g;while((match=editRE.exec(text))){const name=safeModelFilename(match[1]),find=match[2],replace=match[3];if(!name||RELEASE_EXCLUDED.has(name.toLowerCase())){errors.push('Nama berkas edit ditolak atau termasuk dokumen rilis: '+match[1]);continue}const source=current().files[name];if(typeof source!=='string'){errors.push('Berkas edit tidak ditemukan: '+name);continue}const count=source.split(find).length-1;if(!find||count!==1){errors.push('FIND pada '+name+' harus muncul tepat satu kali (ditemukan '+count+').');continue}const updated=source.replace(find,replace);if(updated.split('\n').length>350){errors.push(name+' melebihi 350 baris setelah edit.');continue}current().files[name]=updated;changed.push(name)}
  return {changed:[...new Set(changed)],errors};
@@ -1713,7 +1776,7 @@ function applyAgentFiles(output){const text=String(output);let changed=[],errors
 function parseAppName(spec){const m=String(spec).match(/^\s*Nama aplikasi\s*:\s*(.+)$/im);return m?m[1].trim().replace(/^['"“”]|['"“”]$/g,'').slice(0,60):''}
 function empireSystemPrompt(){return S.design?EMPIRE_RULES:'Design System Empire nonaktif. Tetap prioritaskan hierarki visual, aksesibilitas, dan keterbacaan.'}
 function missionPromptIntro(userMission){const relevantSkills=(S.skills||[]).filter(x=>x.agent==='all'||x.agent==='builder'||x.agent==='architect').slice(-10).map(x=>'- '+x.name+': '+x.content).join('\n');const explicitMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');return `${PIPE_RULES}\n\nMEMORI PENGGUNA YANG TERSIMPAN (hanya fakta eksplisit):\n${explicitMemory||'(belum ada)'}\nSKILL RELEVAN:\n${relevantSkills||'(belum ada)'}\n\nMISI PENGGUNA:\n${userMission}\n\nMUTU AI: ${S.mutu}. DESIGN SYSTEM EMPIRE: ${S.design?'aktif':'mati'}. MAKSIMUM PERBAIKAN OTOMATIS: ${S.fix}.\n${empireSystemPrompt()}\n\nPELAJARAN DARI MISI SEBELUMNYA:\n${(S.lessons||[]).slice(-12).map(x=>'- '+(typeof x==='string'?x:x.text||'')).join('\n')||'(belum ada)'}\n\nJangan membuat asumsi tanpa mencatatnya. Semua keputusan teknis dibuat sendiri, jangan bertanya kepada pengguna.`}
-function makeArchitecturePrompt(mission){return `Kamu Bima-Arsitek. Susun spesifikasi implementasi untuk misi ini. Keluaran maksimal 220 kata sebelum blok tests. Putuskan sendiri aspek teknis, desain, dan keamanan. Wajib gunakan judul baris berikut secara eksplisit: Nama aplikasi, Tujuan, Fitur inti (maksimal 6), Layar dan alur, Data, Keputusan teknis, Titik rawan keamanan, Rencana file (maksimal 5 file, maksimal 350 baris/file), Diferensiasi, Risiko komoditas (tinggi/sedang/rendah).\n\nSetelah itu tulis <<<TESTS>>> lalu JSON array 4-8 langkah uji akseptasi. Bentuk yang sah: {"do":"fill","sel":"[data-testid=contoh]","val":"teks"}, {"do":"click","sel":"[data-testid=contoh]","safe":true}, {"do":"wait","ms":300}, {"expect":"exists","sel":"..."}, {"expect":"text","sel":"...","has":"..."}, {"expect":"count","sel":"...","min":2}. Semua selektor wajib memakai data-testid. Jangan menulis kode sumber pada tahap ini.\n\n${missionPromptIntro(mission)}`}
+function makeArchitecturePrompt(mission){return `Kamu Bima-Arsitek. Susun spesifikasi implementasi untuk misi ini. Keluaran maksimal 220 kata sebelum blok tests. Putuskan sendiri aspek teknis, desain, dan keamanan. Wajib gunakan judul baris berikut secara eksplisit: Nama aplikasi, Tujuan, Fitur inti (maksimal 6), Layar dan alur, Data, Keputusan teknis, Titik rawan keamanan, Rencana file (maksimal 5 file, maksimal 350 baris/file), Diferensiasi, Risiko komoditas (tinggi/sedang/rendah).\n\nSetelah itu tulis <<<TESTS>>> lalu JSON array 4-8 langkah uji akseptasi. Bentuk yang sah: {"do":"fill","sel":"[data-testid=contoh]","val":"teks"}, {"do":"click","sel":"[data-testid=contoh]","safe":true}, {"do":"wait","ms":300}, {"expect":"exists","sel":"..."}, {"expect":"text","sel":"...","has":"..."}, {"expect":"count","sel":"...","min":2}. Semua selektor wajib memakai data-testid.\n\nTutup blok test dengan <<<ENDTESTS>>>. Lalu tulis <<<DELEGATION>>> diikuti JSON array maksimal 8 task. Setiap task wajib memiliki id unik (kebab-case), agent (hanya builder, tester, guardian, release), task (instruksi konkret 12-500 karakter), dan dependsOn (array ID, boleh kosong). Buat tepat satu task builder. Susun task agar reviewer dapat berjalan sebelum builder untuk memberi arahan, atau sesudah builder untuk memberi audit. Tidak boleh ada siklus. Agen tester/guardian/release hanya memberi review/analisis, bukan mengklaim pengujian atau deploy. Jangan berikan akses tool atau minta tindakan eksternal. Tutup dengan <<<ENDDELEGATION>>>. Jangan menulis kode sumber pada tahap ini.\n\n${missionPromptIntro(mission)}`}
 function makeBuilderPrompt(mission,spec,fixContext=''){
  return `Kamu Laras-Pembangun. Implementasikan aplikasi berdasarkan rencana Bima. Keluaran hanya penanda berkas utuh: <<<FILE: index.html>>> isi <<<END>>> dan bila perlu <<<FILE: style.css>>> ... serta <<<FILE: app.js>>> .... Untuk perubahan kecil gunakan <<<EDIT: nama.ext>>> <<<FIND>>> teks yang muncul tepat satu kali <<<REPLACE>>> teks pengganti <<<END>>>. Tidak ada folder. Pastikan file lengkap dan saling terhubung, responsif pada lebar 390 px, bahasa UI Indonesia, tiap kontrol punya label/aria, input pengguna tidak disisipkan ke innerHTML, tanpa eval/new Function/API key. Utamakan fungsi yang benar dan jangan membuat klaim pengujian. Maksimal 5 file, 350 baris per file.\n\nRENCANA ARSITEK:\n${spec}\n\n${fixContext?'KONTEKS PERBAIKAN WAJIB:\n'+fixContext+'\n\nPerbaiki masalah yang tercantum, pertahankan fungsi yang sudah benar.':''}\n\n${missionPromptIntro(mission)}`;
 }
@@ -1742,8 +1805,63 @@ async function runMission(mission,opts={}){
  try{
   checkpoint('architect','running','Menyusun spesifikasi dan kriteria penerimaan.');setAgentStatus('architect','run','Menyusun rencana…');activity('Bima','Menyusun rencana teknis dan uji akseptasi.');spec=await callAgent('architect',makeArchitecturePrompt(text));current().spec=spec;tests=extractTestSpec(spec);current().tests=tests;setAgentStatus('architect','ok',parseRisk(spec)==='tinggi'?'Risiko komoditas tinggi':'Rencana dan '+tests.length+' langkah uji disiapkan');checkpoint('architect','completed','Spesifikasi dan '+tests.length+' langkah uji disiapkan.');
   const appName=parseAppName(spec);if(appName&&/^Proyek\s+\d+$/i.test(current().name)){current().name=appName;renderProjectControls()};if(parseRisk(spec)==='tinggi'){activity('Direktur','Peringatan: risiko komoditas dinilai tinggi oleh Arsitek.');}
-  checkpoint('builder','running','Membangun berkas proyek.');setAgentStatus('builder','run','Menulis aplikasi…');activity('Laras','Membangun antarmuka dan logika aplikasi.');const built=await callAgent('builder',makeBuilderPrompt(text,spec));let applied=applyAgentFiles(built);if(!applied.changed.length)throw new Error('Format berkas dari Pembangun tidak dikenali. '+applied.errors.join(' '));changed.push(...applied.changed);if(applied.errors.length)activity('Direktur',applied.errors.join(' '));
-  activeFile=current().files['index.html']?'index.html':Object.keys(current().files)[0];renderProjectControls();renderTabs();loadEditor();persist();reloadPreview();setAgentStatus('builder','ok',changed.length+' berkas diterapkan');checkpoint('builder','completed',changed.length+' berkas diterapkan.');
+  const architectPlan=extractDelegationPlan(spec);
+  const delegationPlan=architectPlan||coreDefaultDelegationPlan();
+  if(!architectPlan)activity('Direktur','Rencana delegasi tidak valid atau tidak tersedia; Core memakai task graph fallback yang aman.');
+  if(journalRun){coreSetDelegationPlan(S.core,journalRun.id,delegationPlan,Date.now());renderCoreOverview();persist()}
+  activity('Direktur','Task graph: '+delegationPlan.length+' tugas · '+[...new Set(delegationPlan.map(task=>task.agent))].join(', ')+'. Dependensi divalidasi Core.');
+  checkpoint('builder','running','Menjalankan '+delegationPlan.length+' delegated task sesuai dependensi.');
+  const delegationResults=new Map();let delegationFailed=false,builderChanges=0;
+  for(const task of delegationPlan){
+   if(missionAbort.signal.aborted)throw new Error('Misi dihentikan pengguna.');
+   const blockedBy=task.dependsOn.filter(id=>delegationResults.get(id)?.status!=='completed');
+   if(blockedBy.length){
+    const reason='Dilewati karena dependensi belum selesai: '+blockedBy.join(', ');
+    delegationResults.set(task.id,{status:'skipped',text:reason});
+    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'skipped',reason,Date.now());
+    activity('Direktur','Task '+task.id+' dilewati; dependensi gagal.');
+    renderCoreOverview();persist();continue;
+   }
+   if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'running','Didelegasikan ke '+task.agent,Date.now());
+   renderCoreOverview();persist();
+   setAgentStatus(task.agent,'run','Delegasi: '+task.id);
+   activity(AGENTS[task.agent]?.label||task.agent,'Menerima tugas '+task.id+': '+task.task);
+   const dependencyContext=task.dependsOn.map(id=>{const prior=delegationResults.get(id);return prior?'['+id+'] '+prior.text:''}).filter(Boolean).join('\n\n');
+   try{
+    let taskResult='';
+    if(task.agent==='builder'){
+     const priorReviews=delegationPlan.filter(item=>['tester','guardian','release'].includes(item.agent)).map(item=>{const result=delegationResults.get(item.id);return result&&result.status==='completed'?'['+item.agent+' / '+item.id+'] '+result.text:''}).filter(Boolean).join('\n\n');
+     const context='DELEGATED TASK ID: '+task.id+'\nTUGAS SPESIFIK: '+task.task+'\nHASIL DEPENDENSI:\n'+(dependencyContext||'Tidak ada.')+'\nREVIEW AGEN SEBELUMNYA:\n'+(priorReviews||'Belum ada.')+'\nImplementasikan hanya ruang lingkup tugas ini. Pertahankan fitur lain dan keluarkan berkas sesuai format.';
+     const output=await callAgent('builder',makeBuilderPrompt(text,spec,context));
+     const applied=applyAgentFiles(output);
+     if(!applied.changed.length)throw new Error('Builder tidak menghasilkan perubahan berkas yang dapat diterapkan. '+applied.errors.join(' '));
+     changed.push(...applied.changed);builderChanges+=applied.changed.length;
+     if(applied.errors.length)activity('Direktur',applied.errors.join(' '));
+     taskResult='Berkas diterapkan: '+applied.changed.join(', ')+(applied.errors.length?'; catatan: '+applied.errors.join(' '):'');
+     setAgentStatus('builder','ok',applied.changed.length+' berkas · '+task.id);
+    }else{
+     const fileContext=Object.entries(appSourceFiles()).map(([name,source])=>'FILE '+name+'\n'+String(source).slice(0,1500)).join('\n\n').slice(0,6500);
+     const roleBrief={tester:'Tinjau kelengkapan acceptance criteria, alur interaksi, edge cases, dan testability. Jangan mengklaim sudah menjalankan test.',guardian:'Tinjau validasi input, XSS, penyimpanan, privasi, izin browser, dan batas jaringan. Jangan mengubah kode.',release:'Tinjau kesiapan rilis, kompatibilitas, dokumentasi, dan klaim yang belum diverifikasi. Jangan melakukan deploy atau tindakan eksternal.'}[task.agent];
+     const prompt='Kamu '+(AGENTS[task.agent]?.label||task.agent)+'. Ini delegated review, bukan eksekusi tool.\nMISI: '+text+'\nTUGAS: '+task.task+'\nARAH REVIEW: '+roleBrief+'\nSPESIFIKASI: '+spec.slice(0,5000)+'\nHASIL DEPENDENSI: '+(dependencyContext||'Tidak ada.')+'\nBERKAS SAAT INI:\n'+(fileContext||'(belum ada berkas)')+'\n\nKembalikan maksimal 6 temuan/rekomendasi konkret, urutkan berdasarkan risiko. Pisahkan fakta dari asumsi. Jangan menulis kode, jangan mengklaim pengujian, jangan meminta akses atau tindakan eksternal.';
+     taskResult=String(await callAgent(task.agent,prompt)).slice(0,2200);
+     setAgentStatus(task.agent,'ok','Review delegasi selesai');
+    }
+    delegationResults.set(task.id,{status:'completed',text:taskResult});
+    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'completed',taskResult,Date.now());
+    activity(AGENTS[task.agent]?.label||task.agent,'Task '+task.id+' selesai.');
+   }catch(taskError){
+    const detail=friendlyError(taskError,'Delegasi');
+    delegationResults.set(task.id,{status:'failed',text:detail});
+    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'failed',detail,Date.now());
+    activity('Direktur','Task '+task.id+' gagal: '+detail);
+    if(task.agent==='builder')throw taskError;
+    delegationFailed=true;setAgentStatus(task.agent,'warn','Review gagal · '+task.id);
+   }
+   renderCoreOverview();persist();
+  }
+  if(!builderChanges)throw new Error('Tidak ada delegated task Builder yang berhasil menerapkan berkas.');
+  if(delegationFailed){failed=true;activity('Direktur','Satu atau lebih review agen gagal; hasil akan ditandai perlu perhatian.')}
+  activeFile=current().files['index.html']?'index.html':Object.keys(current().files)[0];renderProjectControls();renderTabs();loadEditor();persist();reloadPreview();setAgentStatus('builder','ok',changed.length+' berkas diterapkan');checkpoint('builder','completed',changed.length+' perubahan berkas dari '+delegationPlan.length+' delegated task.');
   checkpoint('tester','running','Menjalankan pemeriksaan runtime dan uji akseptasi.');setAgentStatus('tester','run','Menjalankan iframe 390 px…');activity('Raka','Menjalankan pemeriksaan runtime dan langkah akseptasi.');test=await testLoop(tests);checkpoint('tester','completed',test.passed+'/'+test.total+' uji lolos; '+(test.errors||[]).length+' error runtime.');current().meta=current().meta||{};current().meta.lastTest={...test,at:Date.now()};let hadTestFailure=test.passed<test.total||(test.errors||[]).length>0;let firstTestProblem=(test.errors||[]).join('; ')+' '+(test.notes||[]).join('; ');setAgentStatus('tester',test.passed===test.total&&!(test.errors||[]).length?'ok':'warn',`${test.passed}/${test.total} langkah lolos · ${(test.errors||[]).length} error runtime`);
   let fixCount=0;while((test.passed<test.total||(test.errors||[]).length)&&fixCount<S.fix&&!missionAbort.signal.aborted){fixCount++;const problem=`Hasil uji ${test.passed}/${test.total} lolos. Error runtime: ${(test.errors||[]).join('; ')||'tidak ada'}. Catatan: ${(test.notes||[]).join('; ')||'uji belum memenuhi harapan'}. Perbaiki sesuai rencana dan selektor data-testid.`;checkpoint('builder','running','Perbaikan otomatis uji · putaran '+fixCount+'.');const fixed=await repairWithLaras(text,spec,problem,'uji');changed.push(...fixed.changed);checkpoint('builder','completed',fixed.changed.length+' berkas diperbaiki.');checkpoint('tester','running','Uji ulang setelah perbaikan · putaran '+fixCount+'.');const retest=await testLoop(tests);test=retest;checkpoint('tester','completed',test.passed+'/'+test.total+' uji lolos setelah perbaikan.');current().meta.lastTest={...test,at:Date.now()};setAgentStatus('builder','ok','Perbaikan uji diterapkan');setAgentStatus('tester',test.passed===test.total&&!(test.errors||[]).length?'ok':'warn',`${test.passed}/${test.total} langkah lolos · putaran perbaikan ${fixCount}`);}
   if(hadTestFailure&&test.passed===test.total&&!(test.errors||[]).length)addLesson('Perbaikan yang menyelesaikan uji: '+firstTestProblem.slice(0,240));

@@ -84,6 +84,14 @@ function loadCore() {
     'coreUpdateMissionStage',
     'coreFinishMissionRun',
     'coreInterruptActiveMission',
+    'coreValidateDelegationPlan',
+    'coreOrderDelegationTasks',
+    'coreSetDelegationPlan',
+    'coreUpdateDelegationTask',
+    'coreDefaultDelegationPlan',
+    'extractDelegationPlan',
+    'safeTestSelector',
+    'extractTestSpec',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -297,4 +305,103 @@ test('mission journal normalization bounds history and validates active pointers
   assert.equal(state.activeRunId, null);
   assert.equal(state.missionRuns[0].stages[0].attempts, 10);
   assert.equal(state.missionRuns[0].stages[1].status, 'pending');
+});
+
+
+test('dynamic delegation validates bounded tasks, allowed agents, and dependency order', () => {
+  const core = loadCore();
+  const plan = core.coreValidateDelegationPlan([
+    { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell and navigation.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review acceptance criteria and interaction coverage.', dependsOn: ['build-ui'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review data handling and client-side security.', dependsOn: ['build-ui'] },
+    { id: 'release-check', agent: 'release', task: 'Assess release readiness and identify unverified claims.', dependsOn: ['review-ui', 'review-security'] },
+  ]);
+
+  assert.ok(plan);
+  assert.equal(plan.length, 4);
+  assert.equal(plan.map(task => task.id).join(','), 'build-ui,review-ui,review-security,release-check');
+  assert.equal(plan[3].dependsOn.join(','), 'review-ui,review-security');
+  assert.ok(plan.every(task => task.status === 'pending'));
+});
+
+test('dynamic delegation rejects cycles, missing dependencies, duplicate ids, and unsafe agent roles', () => {
+  const core = loadCore();
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.', dependsOn: ['task-b'] },
+    { id: 'task-b', agent: 'tester', task: 'Review the first component.', dependsOn: ['task-a'] },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.', dependsOn: ['task-missing'] },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'same', agent: 'builder', task: 'Build the first component.' },
+    { id: 'same', agent: 'tester', task: 'Review the first component.' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'release', task: 'Deploy directly to production.' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'Build the first component.' },
+    { id: 'task-b', agent: 'builder', task: 'Build the second component.' },
+  ]), null);
+});
+
+test('dynamic delegation bounds plan size and task text before agents receive it', () => {
+  const core = loadCore();
+  const tooMany = Array.from({ length: 9 }, (_, index) => ({
+    id: 'task-' + index, agent: 'builder', task: 'Implement component ' + index + ' safely.',
+  }));
+  assert.equal(core.coreValidateDelegationPlan(tooMany), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'short' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'task-a', agent: 'builder', task: 'x'.repeat(501) },
+  ]), null);
+});
+
+
+test('delegation plans and task outcomes persist in the mission journal', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Build Cakra orchestration', 'project-8', 8000);
+  const plan = [{ id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' }];
+
+  assert.equal(core.coreSetDelegationPlan(state, run.id, plan, 8100).length, 1);
+  const started = core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'running', 'Building files', 8200);
+  assert.equal(started.status, 'running');
+  const completed = core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'completed', 'Stored sk-abcdefghijklmnopqrstuvwxyz012345', 8300);
+  assert.equal(completed.status, 'completed');
+  assert.doesNotMatch(completed.result, /sk-abcdefghijklmnopqrstuvwxyz/);
+
+  const restored = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.missionRuns[0].delegation[0].status, 'completed');
+  assert.match(restored.missionRuns[0].delegation[0].result, /REDACTED/);
+});
+
+
+test('architect delegation block is parsed and malformed plans fall back to a safe default graph', () => {
+  const core = loadCore();
+  const parsed = core.extractDelegationPlan('Spec\n<<<DELEGATION>>>\n' + JSON.stringify([
+    { id: 'build', agent: 'builder', task: 'Implement the approved application architecture.' },
+    { id: 'security', agent: 'guardian', task: 'Review storage and input handling.', dependsOn: ['build'] },
+  ]) + '\n<<<ENDDELEGATION>>>');
+  assert.equal(parsed.length, 2);
+  assert.equal(core.extractDelegationPlan('<<<DELEGATION>>> {not json} <<<ENDDELEGATION>>>'), null);
+  const fallback = core.coreDefaultDelegationPlan();
+  assert.ok(fallback.some(task => task.agent === 'builder'));
+  assert.ok(fallback.some(task => task.agent === 'tester'));
+  assert.ok(fallback.some(task => task.agent === 'guardian'));
+});
+
+
+test('acceptance test parsing stops cleanly before the delegation JSON block', () => {
+  const core = loadCore();
+  const output = '<<<TESTS>>>[ {"expect":"exists","sel":"[data-testid=app]"} ]<<<ENDTESTS>>>\n' +
+    '<<<DELEGATION>>>[{"id":"build-app","agent":"builder","task":"Implement the approved application shell."}]<<<ENDDELEGATION>>>';
+  const tests = core.extractTestSpec(output);
+  const plan = core.extractDelegationPlan(output);
+  assert.equal(tests.length, 1);
+  assert.equal(tests[0].expect, 'exists');
+  assert.equal(plan.length, 1);
 });
