@@ -176,3 +176,29 @@ test('background tabs can start the campus fallback without running the animatio
   assert.ok(initAt >= 0 && hiddenAt > initAt, 'initialize before the hidden-document animation guard');
   assert.match(source, /if\(document\.hidden\)/);
 });
+
+
+test('initializes the campus while the document is backgrounded, but pauses animation', () => {
+  const match = html.match(/function officeVisibility\(\)\{[^\n]*\}/);
+  assert.ok(match, 'officeVisibility must exist');
+  let initialized = 0, cancelled = 0;
+  const nodes = {
+    'panel-mission': { classList: { contains: name => name === 'active' } },
+    'panel-studio': { classList: { contains: () => false } },
+    office3d: { classList: { contains: () => false } }
+  };
+  const context = {
+    office: { fallback: false, started: false, loading: false, raf: 42 },
+    document: { hidden: true },
+    $: id => nodes[id],
+    officeInit() { initialized++; },
+    officeResize() { assert.fail('backgrounded campus must not resize/render'); },
+    officeAnimate() { assert.fail('backgrounded campus must not animate'); },
+    cancelAnimationFrame(id) { assert.equal(id, 42); cancelled++; }
+  };
+  vm.runInNewContext(match[0] + ';globalThis.visibility = officeVisibility;', context);
+  context.visibility();
+  assert.equal(initialized, 1, 'campus initialization must not depend on foreground visibility');
+  assert.equal(cancelled, 1, 'animation must pause while the document is hidden');
+  assert.equal(context.office.raf, 0);
+});
