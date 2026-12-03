@@ -1043,12 +1043,12 @@ function createCakraCore(options={}){
  return {beginTask,setAgentStage,finishTask,recordEvent,requestApproval,resolveApproval,authorize,contextFor,snapshot};
 }
 const CORE_AGENT_REGISTRY=[
- {key:'architect',name:'Bima',role:'Arsitek',capabilities:['project_read','planning','web_search']},
- {key:'builder',name:'Laras',role:'Pembangun',capabilities:['project_read','project_write','test','sandbox_exec','sandbox_terminal','memory_write','skill_write','local_export','web_search']},
- {key:'tester',name:'Raka',role:'Penguji',capabilities:['project_read','test','sandbox_exec','web_search']},
- {key:'guardian',name:'Danu',role:'Penjaga',capabilities:['project_read','test','security_scan','web_search']},
- {key:'release',name:'Sekar',role:'Perilis',capabilities:['project_read','test','release_prepare','web_search']},
- {key:'report',name:'Nadi',role:'Laporan',capabilities:['project_read','report']}
+ {key:'architect',name:'Bima',role:'Arsitek',capabilities:['project_read','planning','memory_write','skill_read','web_search']},
+ {key:'builder',name:'Laras',role:'Pembangun',capabilities:['project_read','project_write','test','sandbox_exec','sandbox_terminal','memory_write','skill_write','skill_read','local_export','web_search']},
+ {key:'tester',name:'Raka',role:'Penguji',capabilities:['project_read','test','sandbox_exec','memory_write','skill_read','web_search']},
+ {key:'guardian',name:'Danu',role:'Penjaga',capabilities:['project_read','test','security_scan','memory_write','skill_read','web_search']},
+ {key:'release',name:'Sekar',role:'Perilis',capabilities:['project_read','test','release_prepare','memory_write','skill_read','web_search']},
+ {key:'report',name:'Nadi',role:'Laporan',capabilities:['project_read','report','memory_write','skill_read']}
 ];
 const CakraCore=createCakraCore({state:S.core,persist:()=>scheduleSave()});
 window.CakraCore=Object.freeze(CakraCore);
