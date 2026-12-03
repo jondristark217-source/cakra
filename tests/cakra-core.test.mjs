@@ -84,6 +84,8 @@ function loadCore() {
     'coreUpdateMissionStage',
     'coreFinishMissionRun',
     'coreInterruptActiveMission',
+    'coreValidateDelegationPlan',
+    'coreOrderDelegationTasks',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -297,4 +299,53 @@ test('mission journal normalization bounds history and validates active pointers
   assert.equal(state.activeRunId, null);
   assert.equal(state.missionRuns[0].stages[0].attempts, 10);
   assert.equal(state.missionRuns[0].stages[1].status, 'pending');
+});
+
+
+test('dynamic delegation validates bounded tasks, allowed agents, and dependency order', () => {
+  const core = loadCore();
+  const plan = core.coreValidateDelegationPlan([
+    { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell and navigation.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review acceptance criteria and interaction coverage.', dependsOn: ['build-ui'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review data handling and client-side security.', dependsOn: ['build-ui'] },
+    { id: 'release-check', agent: 'release', task: 'Assess release readiness and identify unverified claims.', dependsOn: ['review-ui', 'review-security'] },
+  ]);
+
+  assert.ok(plan);
+  assert.equal(plan.length, 4);
+  assert.equal(plan.map(task => task.id).join(','), 'build-ui,review-ui,review-security,release-check');
+  assert.deepEqual(plan[3].dependsOn, ['review-ui', 'review-security']);
+  assert.ok(plan.every(task => task.status === 'pending'));
+});
+
+test('dynamic delegation rejects cycles, missing dependencies, duplicate ids, and unsafe agent roles', () => {
+  const core = loadCore();
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'a', agent: 'builder', task: 'Build the first component.', dependsOn: ['b'] },
+    { id: 'b', agent: 'tester', task: 'Review the first component.', dependsOn: ['a'] },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'a', agent: 'builder', task: 'Build the first component.', dependsOn: ['missing'] },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'same', agent: 'builder', task: 'Build the first component.' },
+    { id: 'same', agent: 'tester', task: 'Review the first component.' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'a', agent: 'release', task: 'Deploy directly to production.' },
+  ]), null);
+});
+
+test('dynamic delegation bounds plan size and task text before agents receive it', () => {
+  const core = loadCore();
+  const tooMany = Array.from({ length: 9 }, (_, index) => ({
+    id: 'task-' + index, agent: 'builder', task: 'Implement component ' + index + ' safely.',
+  }));
+  assert.equal(core.coreValidateDelegationPlan(tooMany), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'a', agent: 'builder', task: 'short' },
+  ]), null);
+  assert.equal(core.coreValidateDelegationPlan([
+    { id: 'a', agent: 'builder', task: 'x'.repeat(501) },
+  ]), null);
 });
