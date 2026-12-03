@@ -730,7 +730,7 @@ html,body{background:var(--bg);color:var(--text)}
       <section class="core-console" id="coreOverview" aria-label="Cakra Central Intelligence">
         <div class="core-console-head"><div><div class="core-console-title">CAKRA · CENTRAL INTELLIGENCE</div><small class="core-console-sub">Satu pusat koordinasi · enam agen spesialis · memori bersama</small></div><span class="core-status" id="coreStatus">STANDBY</span></div>
         <p class="core-mission-text" id="coreMissionText">Core siap mengoordinasikan agen dan workspace.</p>
-        <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span></div>
+        <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span><span class="core-stat">Mission journal<strong id="coreMissionCount">0</strong></span></div>
         <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreMissionPanel">Mission journal</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button></div>
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
@@ -912,7 +912,7 @@ function coreNormalizeState(raw){
  const missionStageIds=['architect','builder','tester','guardian','release','report'];
  const stageStatuses=['pending','running','completed','failed','skipped'];
  const runStatuses=['running','completed','attention','failed','stopped','interrupted'];
- const safeJournalText=value=>coreCleanText(value,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ const safeJournalText=value=>coreCleanText(value,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
  const missionRuns=(Array.isArray(source.missionRuns)?source.missionRuns:[]).filter(item=>item&&typeof item==='object').map(item=>({
   id:coreCleanText(item.id,100),mission:coreCleanText(item.mission,1000),projectId:coreCleanText(item.projectId,80),
   status:runStatuses.includes(item.status)?item.status:'interrupted',
@@ -952,7 +952,7 @@ function coreUpdateMissionStage(state,runId,stageId,status,detail='',now=Date.no
  }else{
   stage.status=status;stage.finishedAt=at;
  }
- const clean=coreCleanText(detail,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ const clean=coreCleanText(detail,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
  stage.detail=clean;run.currentStage=stageId;run.updatedAt=at;state.updatedAt=at;
  return stage;
 }
@@ -961,7 +961,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
  if(!run)return null;
- const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
+ const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
  if(state.activeRunId===runId)state.activeRunId=null;
  state.status=status==='completed'?'completed':status==='failed'?'failed':status==='stopped'?'stopped':'attention';
  state.activeMission='';state.updatedAt=at;
