@@ -1096,7 +1096,7 @@ test('SIAS v4 transitively skips every descendant of a failed dependency in one 
   );
   assert.equal(tasks.filter(task => task.status === 'pending').length, 0);
   assert.deepEqual(
-    JSON.parse(JSON.stringify(core.coreSiasOrchestrationSummary(state, run.id).blockedTaskIds.sort())),
+    JSON.parse(JSON.stringify(core.coreSiasOrchestrationSummary(state, run.id).blockedTaskIds)).sort(),
     ['final-report', 'release-check']
   );
   assert.equal(core.coreSiasSafetyInvariant(state), true);
