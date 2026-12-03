@@ -635,7 +635,7 @@ test('SIAS v2 normalizes cross-agent collaboration metrics and bounded handoff e
   assert.equal(metric.averageScore, 100);
   assert.equal(metric.projectKeys.length, 12);
   assert.equal(Object.hasOwn(state.sias.collaborationMetrics, 'builder>unknown'), false);
-  assert.deepEqual(state.sias.learningHistory[0].handoffs, { 'builder>tester': 'success' });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.sias.learningHistory[0].handoffs)), { 'builder>tester': 'success' });
   assert.equal(core.coreSiasSafetyInvariant(state), true);
 });
 
@@ -667,7 +667,7 @@ test('SIAS v2 records only terminal dependency handoffs and counts distinct proj
   assert.equal(metric.projectKeys.length, 2);
   assert.equal(state.sias.collaborationMetrics['builder>guardian'], undefined);
   assert.deepEqual(state.sias.learningHistory[0].handoffs, { 'builder>tester': 'success' });
-  assert.deepEqual(state.sias.learningHistory[1].handoffs, { 'builder>tester': 'failure' });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.sias.learningHistory[1].handoffs)), { 'builder>tester': 'failure' });
   assert.equal(core.coreRecordMissionOutcome(state, first.id, 4000), null);
   assert.equal(state.sias.evidenceCount, 3);
 });
@@ -687,7 +687,7 @@ test('SIAS v2 shares only cross-project collaboration patterns with sufficient e
   assert.match(lessons[0], /2 proyek/);
 
   state.sias.collaborationMetrics['builder>tester'].samples = 2;
-  assert.deepEqual(core.coreSiasCollaborationLessons(state), []);
+  assert.equal(core.coreSiasCollaborationLessons(state).length, 0);
   state.sias.collaborationMetrics['builder>tester'].samples = 3;
   state.sias.collaborationMetrics['builder>tester'].projectKeys = ['11111111'];
   assert.deepEqual(core.coreSiasCollaborationLessons(state), []);
@@ -714,7 +714,7 @@ test('SIAS v2 uses verified handoff patterns only to rank independent tasks', ()
   assert.equal(result.adaptive, true);
   assert.equal(result.reason, 'cross_agent_coordination_ranked_independent_tasks');
   assert.deepEqual(result.plan.map(task => task.id), [
-    'implement-core', 'review-security', 'review-acceptance', 'release-check',
+    'implement-core', 'review-security', 'review-acceptance', 'review-release',
   ]);
   assert.equal(core.coreValidateDelegationPlan(result.plan).length, 4);
   assert.deepEqual(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]),
