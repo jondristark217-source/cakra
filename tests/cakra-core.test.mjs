@@ -9,8 +9,9 @@ function extractFunction(name) {
   const marker = 'function ' + name + '(';
   const start = html.indexOf(marker);
   assert.notEqual(start, -1, name + ' must exist in the app source');
-  const open = html.indexOf('{', start);
-  assert.notEqual(open, -1, name + ' must have a body');
+  const signatureEnd = html.indexOf('){', start);
+  const open = signatureEnd + 1;
+  assert.ok(signatureEnd >= start, name + ' must have a body');
   let depth = 0;
   let quote = '';
   let escaped = false;
