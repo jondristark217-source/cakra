@@ -95,6 +95,11 @@ function loadCore() {
     'coreSiasPairKey',
     'coreSiasProjectFingerprint',
     'coreSiasPairScore',
+    'coreSiasRiskBand',
+    'coreSiasMedian',
+    'coreNormalizeSiasForecast',
+    'coreSiasMissionForecast',
+    'coreSiasForecastCalibration',
     'coreSiasCollaborationLessons',
     'coreOptimizeDelegationPlan',
     'coreSiasSafetyInvariant',
@@ -750,4 +755,157 @@ test('SIAS v2 exposes generated coordination evidence as descriptive context, no
   assert.match(html, /coreSiasCollaborationLessons\(S\.core\)/);
   assert.match(html, /Tugas eksplisit, dependency graph, validasi Core, dan batas keselamatan selalu lebih utama/);
   assert.match(html, /id="coreSiasCollaborationList"/);
+});
+
+function seedSiasForecastMetrics(state) {
+  state.sias.evidenceCount = 10;
+  const values = {
+    builder: { samples: 10, successes: 6, failures: 4, averageScore: 60 },
+    tester: { samples: 10, successes: 9, failures: 1, averageScore: 90 },
+    guardian: { samples: 10, successes: 8, failures: 2, averageScore: 80 },
+    release: { samples: 10, successes: 9, failures: 1, averageScore: 90 },
+  };
+  Object.entries(values).forEach(([agent, metric]) => {
+    state.sias.agentMetrics[agent] = { ...metric, updatedAt: 1000 };
+  });
+  state.sias.collaborationMetrics['builder>tester'] = {
+    samples: 6, successes: 2, failures: 4, averageScore: 33,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1000,
+  };
+  state.sias.collaborationMetrics['builder>guardian'] = {
+    samples: 6, successes: 5, failures: 1, averageScore: 83,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1000,
+  };
+}
+
+test('SIAS v3 forecasts mission risk from verified agent and handoff evidence without mutating the plan', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  seedSiasForecastMetrics(state);
+  const plan = core.coreDefaultDelegationPlan();
+  const before = JSON.stringify(plan);
+
+  const forecast = core.coreSiasMissionForecast(state, plan, 5000);
+
+  assert.equal(forecast.available, true);
+  assert.equal(forecast.status, 'ready');
+  assert.equal(forecast.riskBand, 'elevated');
+  assert.equal(forecast.taskRisks.length, 4);
+  assert.equal(forecast.taskRisks.find(item => item.taskId === 'implement-core').riskBand, 'high');
+  assert.ok(forecast.handoffRisks.some(item => item.from === 'builder' && item.to === 'tester'));
+  assert.ok(forecast.recommendations.includes('builder_checkpoint'));
+  assert.equal(JSON.stringify(plan), before);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v3 abstains when historical evidence is insufficient instead of claiming low risk', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const forecast = core.coreSiasMissionForecast(state, core.coreDefaultDelegationPlan(), 6000);
+
+  assert.equal(forecast.available, false);
+  assert.equal(forecast.status, 'insufficient_evidence');
+  assert.equal(forecast.riskScore, null);
+  assert.equal(forecast.riskBand, 'unknown');
+  assert.ok(forecast.taskRisks.every(item => item.riskBand === 'unknown'));
+  assert.equal(forecast.estimatedDurationMs, null);
+});
+
+test('SIAS v3 estimates ETA from per-agent medians along the real delegation waves', () => {
+  const core = loadCore();
+  const base = core.coreDefaultDelegationPlan();
+  const makeHistoricalRun = (id, startedAt, durations) => ({
+    id, mission: 'Historical verified mission', projectId: id, status: 'completed',
+    currentStage: 'report', startedAt, updatedAt: startedAt + 10000, finishedAt: startedAt + 10000, summary: '',
+    delegation: base.map(task => ({
+      ...task, status: 'completed', result: 'Completed', startedAt,
+      finishedAt: startedAt + durations[task.agent],
+    })),
+    stages: [],
+  });
+  const state = core.coreNormalizeState({
+    missionRuns: [
+      makeHistoricalRun('history-1', 1000, { builder: 1000, tester: 3000, guardian: 2000, release: 1000 }),
+      makeHistoricalRun('history-2', 20000, { builder: 1200, tester: 2800, guardian: 2200, release: 1200 }),
+    ],
+  });
+  seedSiasForecastMetrics(state);
+
+  const forecast = core.coreSiasMissionForecast(state, base, 50000);
+
+  assert.equal(forecast.durationCoverage, 1);
+  assert.equal(forecast.durationSamplesByAgent.builder, 2);
+  assert.equal(forecast.estimatedDurationMs, 5100);
+});
+
+test('SIAS v3 persists forecasts, calibrates only terminal evidence, and records each outcome once', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  seedSiasForecastMetrics(state);
+  const plan = core.coreDefaultDelegationPlan();
+  const run = core.coreCreateMissionRun(state, 'Predict and complete a bounded mission', 'project-v3', 1000);
+
+  core.coreSetDelegationPlan(state, run.id, plan, 1100);
+  assert.ok(run.siasForecast);
+  assert.equal(run.siasForecast.available, true);
+
+  core.coreUpdateDelegationTask(state, run.id, 'implement-core', 'running', 'Started', 1200);
+  core.coreUpdateDelegationTask(state, run.id, 'implement-core', 'completed', 'Completed', 1600);
+  core.coreFinishMissionRun(state, run.id, 'attention', 'A review finding remains', 2000);
+
+  assert.equal(state.sias.forecastHistory.length, 1);
+  assert.equal(state.sias.forecastHistory[0].actualOutcome, 'attention');
+  const calibration = core.coreSiasForecastCalibration(state);
+  assert.equal(calibration.samples, 1);
+  assert.equal(calibration.meanAbsoluteError, 100 - run.siasForecast.riskScore);
+  assert.equal(core.coreRecordMissionOutcome(state, run.id, 3000), null);
+
+  const stopped = core.coreCreateMissionRun(state, 'Stopped prediction must not train the model', 'project-v3', 4000);
+  core.coreSetDelegationPlan(state, stopped.id, plan, 4100);
+  core.coreFinishMissionRun(state, stopped.id, 'stopped', 'User stopped the run', 4200);
+  assert.equal(state.sias.forecastHistory.length, 1);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v3 sanitizes imported forecast snapshots and bounds its calibration history', () => {
+  const core = loadCore();
+  const history = Array.from({ length: 55 }, (_, index) => ({
+    runId: 'forecast-' + index, at: index + 1, riskScore: 140, riskBand: 'high',
+    confidence: 2, actualOutcome: 'completed', actualAt: index + 2,
+  }));
+  const state = core.coreNormalizeState({
+    sias: { forecastHistory: history },
+    missionRuns: [{
+      id: 'forecasted-run', mission: 'Forecasted mission', status: 'completed', currentStage: 'report',
+      siasForecast: {
+        available: true, status: 'ready', at: 100, riskScore: 140, riskBand: 'high', confidence: 2,
+        taskRisks: [
+          { taskId: 'valid-task', agent: 'builder', riskScore: 120, riskBand: 'high', samples: 99, confidence: 2 },
+          { taskId: 'bad task', agent: 'intruder', riskScore: 90, riskBand: 'high', samples: 99, confidence: 1 },
+        ],
+        handoffRisks: [], recommendations: ['builder_checkpoint', 'execute_deploy'],
+      },
+    }],
+  });
+
+  assert.equal(state.sias.forecastHistory.length, 40);
+  assert.equal(state.sias.forecastHistory[0].runId, 'forecast-15');
+  assert.equal(state.sias.forecastHistory[0].riskScore, 100);
+  assert.equal(state.sias.forecastHistory[0].confidence, 1);
+  assert.equal(state.missionRuns[0].siasForecast.taskRisks.length, 1);
+  assert.equal(state.missionRuns[0].siasForecast.taskRisks[0].riskScore, 100);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.missionRuns[0].siasForecast.recommendations)), ['builder_checkpoint']);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v3 exposes forecast and calibration in the bounded Core dashboard using text-safe UI output', () => {
+  assert.match(html, /id="coreSiasForecastList"/);
+  assert.match(html, /coreSiasForecastCalibration\(S\.core\)/);
+  assert.match(html, /Estimasi historis/);
+  assert.match(html, /Prediksi misi/);
+});
+
+test('SIAS v3 keeps the shared-memory panel renderer wired alongside forecast output', () => {
+  assert.match(html, /const memoryList=root\.querySelector\('#coreSharedMemoryList'\)/);
+  assert.match(html, /const forecastList=root\.querySelector\('#coreSiasForecastList'\)/);
 });

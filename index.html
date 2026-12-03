@@ -735,7 +735,7 @@ html,body{background:var(--bg);color:var(--text)}
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
         <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
-        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div><h4 class="core-panel-title">Prediksi misi</h4><div class="core-memory-list" id="coreSiasForecastList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
@@ -918,8 +918,8 @@ function coreNormalizeState(raw){
   status:runStatuses.includes(item.status)?item.status:'interrupted',
   currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
   startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
-  summary:safeJournalText(item.summary),
-  delegation:(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder',task:coreCleanText(task.task,500),dependsOn:(Array.isArray(task.dependsOn)?task.dependsOn:[]).map(value=>coreCleanText(value,40)).slice(0,6),status:['pending','running','completed','failed','skipped'].includes(task.status)?task.status:'pending',result:safeJournalText(task.result)})).filter(task=>task.id&&task.task),
+  summary:safeJournalText(item.summary),siasForecast:coreNormalizeSiasForecast(item.siasForecast),
+  delegation:(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder',task:coreCleanText(task.task,500),dependsOn:(Array.isArray(task.dependsOn)?task.dependsOn:[]).map(value=>coreCleanText(value,40)).slice(0,6),status:['pending','running','completed','failed','skipped'].includes(task.status)?task.status:'pending',result:safeJournalText(task.result),startedAt:Number(task.startedAt)||0,finishedAt:Number(task.finishedAt)||0})).filter(task=>task.id&&task.task),
   stages:missionStageIds.map(stageId=>{
    const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
    return {id:stageId,status:stageStatuses.includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(10,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
@@ -946,7 +946,8 @@ function coreNormalizeState(raw){
   if(samples)collaborationMetrics[key]={samples,successes,failures:samples-successes,averageScore:Math.round(successes/samples*100),projectKeys,updatedAt:Number(metric.updatedAt)||0};
  }));
  const strategyHistory=(Array.isArray(savedSias.strategyHistory)?savedSias.strategyHistory:[]).filter(item=>item&&typeof item==='object').map(item=>({at:Number(item.at)||0,reason:coreCleanText(item.reason,80),order:(Array.isArray(item.order)?item.order:[]).map(value=>coreCleanText(value,48)).slice(0,8),crossAgentSignals:Math.max(0,Math.min(48,Number(item.crossAgentSignals)||0))})).slice(-40);
- const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory,strategyHistory,collaborationMetrics};
+ const forecastHistory=(Array.isArray(savedSias.forecastHistory)?savedSias.forecastHistory:[]).filter(item=>item&&typeof item==='object').map(item=>({runId:coreCleanText(item.runId,100),at:Number(item.at)||0,riskScore:Math.max(0,Math.min(100,Number(item.riskScore)||0)),riskBand:['low','elevated','high'].includes(item.riskBand)?item.riskBand:coreSiasRiskBand(item.riskScore),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0)),actualOutcome:['completed','attention','failed'].includes(item.actualOutcome)?item.actualOutcome:'',actualRiskScore:item.actualOutcome==='completed'?0:100,actualAt:Number(item.actualAt)||0})).filter(item=>item.runId&&item.at>0&&item.actualOutcome&&item.actualAt>0).slice(-40);
+ const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory,strategyHistory,collaborationMetrics,forecastHistory};
  return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,sias,activeRunId:active?active.id:null};
 }
 function coreOrderDelegationTasks(tasks){
@@ -1007,6 +1008,54 @@ function coreDefaultDelegationPlan(){
   {id:'review-release',agent:'release',task:'Assess release readiness and list claims or deployment steps that remain unverified.',dependsOn:['review-acceptance','review-security']}
  ]);
 }
+function coreSiasRiskBand(score){
+ const value=Number(score);if(!Number.isFinite(value))return 'unknown';
+ return value>=40?'high':value>=20?'elevated':'low';
+}
+function coreSiasMedian(values){
+ const sorted=(Array.isArray(values)?values:[]).map(Number).filter(value=>Number.isFinite(value)&&value>0).sort((a,b)=>a-b);
+ if(!sorted.length)return null;const middle=Math.floor(sorted.length/2);
+ return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;
+}
+function coreNormalizeSiasForecast(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const roles=['builder','tester','guardian','release'];
+ const codes=['builder_checkpoint','tester_regression','guardian_review','release_hold','handoff_checkpoint'];
+ const taskRisks=(Array.isArray(raw.taskRisks)?raw.taskRisks:[]).slice(0,8).filter(item=>item&&typeof item==='object'&&/^[a-z][a-z0-9-]{1,39}$/.test(String(item.taskId||''))&&roles.includes(item.agent)).map(item=>{const known=item.riskScore!==null&&item.riskScore!==undefined&&Number.isFinite(Number(item.riskScore));const riskScore=known?Math.max(0,Math.min(100,Number(item.riskScore))):null;return {taskId:String(item.taskId),agent:item.agent,riskScore,riskBand:known?coreSiasRiskBand(riskScore):'unknown',samples:Math.max(0,Math.min(10000,Math.floor(Number(item.samples)||0))),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0))};});
+ const handoffRisks=(Array.isArray(raw.handoffRisks)?raw.handoffRisks:[]).slice(0,12).filter(item=>item&&typeof item==='object'&&coreSiasPairKey(item.from,item.to)).map(item=>{const riskScore=Math.max(0,Math.min(100,Number(item.riskScore)||0));return {from:item.from,to:item.to,riskScore,riskBand:coreSiasRiskBand(riskScore),samples:Math.max(0,Math.min(10000,Math.floor(Number(item.samples)||0))),projects:Math.max(0,Math.min(12,Math.floor(Number(item.projects)||0))),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0))};});
+ const available=raw.available===true&&raw.status==='ready'&&raw.riskScore!==null&&raw.riskScore!==undefined&&Number.isFinite(Number(raw.riskScore));
+ const riskScore=available?Math.max(0,Math.min(100,Math.round(Number(raw.riskScore)))):null;const durations={};
+ roles.forEach(agent=>{const count=raw.durationSamplesByAgent&&raw.durationSamplesByAgent[agent];if(Number.isFinite(Number(count)))durations[agent]=Math.max(0,Math.min(10000,Math.floor(Number(count))));});
+ const eta=Number(raw.estimatedDurationMs);
+ return {available,status:available?'ready':'insufficient_evidence',at:Number(raw.at)||0,riskScore,riskBand:available?coreSiasRiskBand(riskScore):'unknown',coverage:Math.max(0,Math.min(1,Number(raw.coverage)||0)),confidence:Math.max(0,Math.min(1,Number(raw.confidence)||0)),taskRisks,handoffRisks,recommendations:[...new Set((Array.isArray(raw.recommendations)?raw.recommendations:[]).filter(value=>codes.includes(value)))].slice(0,5),estimatedDurationMs:available&&Number.isFinite(eta)&&eta>0?Math.min(eta,30*24*60*60*1000):null,durationCoverage:Math.max(0,Math.min(1,Number(raw.durationCoverage)||0)),durationSamplesByAgent:durations};
+}
+function coreSiasMissionForecast(state,rawPlan,now=Date.now()){
+ const plan=coreValidateDelegationPlan(rawPlan);const emptyRisks=plan?plan.map(task=>({taskId:task.id,agent:task.agent,riskScore:null,riskBand:'unknown',samples:0,confidence:0})):[];
+ const unavailable={available:false,status:'insufficient_evidence',at:Number(now)||Date.now(),riskScore:null,riskBand:'unknown',coverage:0,confidence:0,taskRisks:emptyRisks,handoffRisks:[],recommendations:[],estimatedDurationMs:null,durationCoverage:0,durationSamplesByAgent:{}};
+ if(!plan||!state||!state.sias||!state.sias.enabled||!coreSiasSafetyInvariant(state))return unavailable;
+ const minimum=Math.max(5,Math.min(20,Number(state.sias.minSamples)||5));
+ const taskRisks=plan.map(task=>{const metric=state.sias.agentMetrics&&state.sias.agentMetrics[task.agent];const samples=metric?Math.max(0,Math.min(10000,Number(metric.samples)||0)):0;const successes=metric?Math.max(0,Math.min(samples,Number(metric.successes)||0)):0;const failures=metric?Math.max(samples-successes,Math.max(0,Number(metric.failures)||0)):0;const eligible=samples>=minimum;const riskScore=eligible?Math.round((Math.min(samples,failures)+1)/(samples+2)*100):null;return {taskId:task.id,agent:task.agent,riskScore,riskBand:eligible?coreSiasRiskBand(riskScore):'unknown',samples,confidence:eligible?Math.min(1,samples/(minimum*2)):0};});
+ const covered=taskRisks.filter(item=>item.riskScore!==null).length;const coverage=taskRisks.length?covered/taskRisks.length:0;
+ if(covered<Math.ceil(plan.length/2))return {...unavailable,taskRisks,coverage};
+ const byId=new Map(plan.map(task=>[task.id,task]));const handoffRisks=[];
+ plan.forEach(child=>child.dependsOn.forEach(parentId=>{const parent=byId.get(parentId);if(!parent)return;const pairKey=coreSiasPairKey(parent.agent,child.agent);if(!pairKey)return;const pair=state.sias.collaborationMetrics&&state.sias.collaborationMetrics[pairKey];const projects=pair&&Array.isArray(pair.projectKeys)?new Set(pair.projectKeys).size:0;const samples=pair?Math.max(0,Number(pair.samples)||0):0;if(samples<3||projects<2)return;const successes=Math.max(0,Math.min(samples,Number(pair.successes)||0));const riskScore=Math.round((samples-successes+1)/(samples+2)*100);handoffRisks.push({from:parent.agent,to:child.agent,riskScore,riskBand:coreSiasRiskBand(riskScore),samples,projects,confidence:Math.min(1,samples/10)*Math.min(1,projects/3)});}));
+ const taskMean=taskRisks.filter(item=>item.riskScore!==null).reduce((sum,item)=>sum+item.riskScore,0)/Math.max(1,covered);const handoffMean=handoffRisks.length?handoffRisks.reduce((sum,item)=>sum+item.riskScore,0)/handoffRisks.length:null;const riskScore=Math.round(handoffMean===null?taskMean:taskMean*0.7+handoffMean*0.3);
+ const averageConfidence=taskRisks.filter(item=>item.riskScore!==null).reduce((sum,item)=>sum+item.confidence,0)/Math.max(1,covered);const confidence=Math.max(0,Math.min(1,coverage*averageConfidence));const recommendations=[];
+ if(taskRisks.some(item=>item.agent==='builder'&&item.riskScore!==null&&item.riskScore>=40))recommendations.push('builder_checkpoint');
+ if(taskRisks.some(item=>item.agent==='tester'&&item.riskScore!==null&&item.riskScore>=30))recommendations.push('tester_regression');
+ if(taskRisks.some(item=>item.agent==='guardian'&&item.riskScore!==null&&item.riskScore>=30))recommendations.push('guardian_review');
+ if(taskRisks.some(item=>item.agent==='release'&&item.riskScore!==null&&item.riskScore>=30))recommendations.push('release_hold');
+ if(handoffRisks.some(item=>item.riskScore>=40))recommendations.push('handoff_checkpoint');
+ const durationsByAgent={},durationSamplesByAgent={};
+ ['builder','tester','guardian','release'].forEach(agent=>{const samples=[];(Array.isArray(state.missionRuns)?state.missionRuns:[]).forEach(run=>{if(!run||!['completed','attention','failed'].includes(run.status)||!Array.isArray(run.delegation))return;run.delegation.forEach(task=>{if(task.agent===agent&&['completed','failed'].includes(task.status)&&Number(task.startedAt)>0&&Number(task.finishedAt)>Number(task.startedAt))samples.push(Number(task.finishedAt)-Number(task.startedAt));});});durationSamplesByAgent[agent]=samples.length;if(samples.length>=2)durationsByAgent[agent]=coreSiasMedian(samples);});
+ const roles=[...new Set(plan.map(task=>task.agent))];const coveredDurations=roles.filter(agent=>Number.isFinite(durationsByAgent[agent])).length;const durationCoverage=roles.length?coveredDurations/roles.length:0;let estimatedDurationMs=null;
+ if(coveredDurations===roles.length){const waves=coreDelegationWaves(plan,2);if(waves)estimatedDurationMs=waves.reduce((total,wave)=>total+Math.max(0,...wave.map(id=>durationsByAgent[byId.get(id).agent]||0)),0);}
+ return coreNormalizeSiasForecast({available:true,status:'ready',at:Number(now)||Date.now(),riskScore,riskBand:coreSiasRiskBand(riskScore),coverage,confidence,taskRisks,handoffRisks,recommendations,estimatedDurationMs,durationCoverage,durationSamplesByAgent});
+}
+function coreSiasForecastCalibration(state){
+ const history=state&&state.sias&&Array.isArray(state.sias.forecastHistory)?state.sias.forecastHistory:[];const errors=history.filter(item=>item&&Number.isFinite(item.riskScore)&&Number.isFinite(item.actualRiskScore)).map(item=>Math.abs(item.riskScore-item.actualRiskScore));
+ return {samples:errors.length,meanAbsoluteError:errors.length?Math.round(errors.reduce((sum,value)=>sum+value,0)/errors.length*100)/100:null};
+}
 function coreSiasSafetyInvariant(state){
  const sias=state&&state.sias;
  if(!sias||sias.mode!=='bounded'||sias.safetyLocked!==true)return false;
@@ -1015,7 +1064,9 @@ function coreSiasSafetyInvariant(state){
   const metric=sias.agentMetrics&&sias.agentMetrics[agent];
   return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&metric.samples<=10000&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100;
  });
- if(!metricsValid||!sias.collaborationMetrics||typeof sias.collaborationMetrics!=='object'||Array.isArray(sias.collaborationMetrics))return false;
+ if(!metricsValid||!sias.collaborationMetrics||typeof sias.collaborationMetrics!=='object'||Array.isArray(sias.collaborationMetrics)||!Array.isArray(sias.forecastHistory)||sias.forecastHistory.length>40)return false;
+ const historyValid=sias.forecastHistory.every(item=>item&&typeof item.runId==='string'&&Number.isFinite(item.riskScore)&&item.riskScore>=0&&item.riskScore<=100&&['low','elevated','high'].includes(item.riskBand)&&Number.isFinite(item.confidence)&&item.confidence>=0&&item.confidence<=1&&['completed','attention','failed'].includes(item.actualOutcome)&&Number.isFinite(item.actualRiskScore)&&item.actualRiskScore===(item.actualOutcome==='completed'?0:100)&&Number.isFinite(item.at)&&Number.isFinite(item.actualAt));
+ if(!historyValid)return false;
  return Object.entries(sias.collaborationMetrics).every(([key,metric])=>{
   const parts=String(key).split('>');if(parts.length!==2||!coreSiasPairKey(parts[0],parts[1]))return false;
   return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&metric.samples<=10000&&Number.isFinite(metric.successes)&&metric.successes>=0&&metric.successes<=metric.samples&&Number.isFinite(metric.failures)&&metric.failures===metric.samples-metric.successes&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100&&metric.averageScore===Math.round(metric.successes/Math.max(1,metric.samples)*100)&&Array.isArray(metric.projectKeys)&&metric.projectKeys.length<=12&&new Set(metric.projectKeys).size===metric.projectKeys.length&&metric.projectKeys.every(value=>typeof value==='string'&&/^[a-f0-9]{8}$/.test(value));
@@ -1102,6 +1153,12 @@ function coreRecordMissionOutcome(state,runId,now=Date.now()){
  const handoffs={};Object.entries(handoffRollups).forEach(([key,value])=>{handoffs[key]=value.failures?'failure':'success'});
  state.sias.evidenceCount=Math.min(10000,state.sias.evidenceCount+1);
  const record={runId:run.id,status:run.status,at:Number(now)||Date.now(),agentScores:scores,handoffs};
+ const forecast=run.siasForecast;
+ if(forecast&&forecast.available===true&&Number.isFinite(forecast.riskScore)&&!state.sias.forecastHistory.some(item=>item.runId===run.id)){
+  const actualRiskScore=run.status==='completed'?0:100;
+  state.sias.forecastHistory.push({runId:run.id,at:Number(forecast.at)||record.at,riskScore:Math.max(0,Math.min(100,Number(forecast.riskScore))),riskBand:coreSiasRiskBand(forecast.riskScore),confidence:Math.max(0,Math.min(1,Number(forecast.confidence)||0)),actualOutcome:run.status,actualRiskScore,actualAt:record.at});
+  state.sias.forecastHistory=state.sias.forecastHistory.slice(-40);
+ }
  state.sias.learningHistory.push(record);
  state.sias.learningHistory=state.sias.learningHistory.slice(-40);
  run.siasRecordedAt=record.at;
@@ -1163,15 +1220,16 @@ function coreSetDelegationPlan(state,runId,plan,now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!Array.isArray(plan))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run)return null;
  const validated=coreValidateDelegationPlan(plan);if(!validated)return null;
- run.delegation=validated.map(task=>({...task,status:'pending',result:''}));run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return run.delegation;
+ run.delegation=validated.map(task=>({...task,status:'pending',result:'',startedAt:0,finishedAt:0}));run.siasForecast=coreSiasMissionForecast(state,validated,now);run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return run.delegation;
 }
 function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.now()){
  const allowed=['running','completed','failed','skipped'];
  if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run||!Array.isArray(run.delegation))return null;
  const task=run.delegation.find(item=>item.id===taskId);if(!task)return null;
+ const at=Number(now)||Date.now();if(status==='running'&&task.status!=='running'){task.startedAt=at;task.finishedAt=0;}if(['completed','failed'].includes(status)&&task.status==='running')task.finishedAt=at;
  task.status=status;task.result=coreCleanText(result,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]\s*[^\s,;]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
- run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return task;
+ run.updatedAt=at;state.updatedAt=at;return task;
 }
 function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
  if(!state||typeof state!=='object')return null;
@@ -1214,6 +1272,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(Array.isArray(run.delegation))run.delegation.forEach(task=>{
   if(task.status==='running'){
    task.status=status==='stopped'||status==='interrupted'?'skipped':'failed';
+   if(task.status==='failed')task.finishedAt=at;
    task.result=coreCleanText(status==='stopped'||status==='interrupted'?'Misi terhenti sebelum task selesai.':'Misi berakhir sebelum task selesai.',320);
   }
  });
@@ -1323,6 +1382,7 @@ function renderCoreOverview(){
  const siasCount=root.querySelector('#coreSiasEvidenceCount');if(siasCount)siasCount.textContent=String(S.core.sias?.evidenceCount||0);
  const siasList=root.querySelector('#coreSiasAgentList');if(siasList){siasList.replaceChildren();const labels={architect:'Bima · Arsitek',builder:'Laras · Pembangun',tester:'Raka · Penguji',guardian:'Danu · Penjaga',release:'Sekar · Perilis',report:'Nadi · Laporan'};Object.keys(labels).forEach(agent=>{const metric=S.core.sias?.agentMetrics?.[agent]||{samples:0,averageScore:0};const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=labels[agent]+' · '+metric.samples+' bukti';const body=document.createElement('p');body.textContent=metric.samples?('Quality score '+metric.averageScore+'/100 · '+metric.successes+' berhasil · '+metric.failures+' perlu perbaikan'):'Belum ada bukti performa terverifikasi.';row.append(meta,body);siasList.append(row)})}
  const collaborationList=root.querySelector('#coreSiasCollaborationList');if(collaborationList){collaborationList.replaceChildren();const pairs=Object.entries(S.core.sias?.collaborationMetrics||{}).sort((a,b)=>Number(b[1].samples)-Number(a[1].samples)||a[0].localeCompare(b[0]));if(!pairs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada bukti hand-off antaragen. Pola baru dibagikan setelah minimal 3 hand-off dari 2 proyek.';collaborationList.append(empty)}else{pairs.forEach(([key,metric])=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=key.replace('>',' → ')+' · '+metric.samples+' hand-off · '+metric.projectKeys.length+' proyek';const body=document.createElement('p');const qualified=metric.samples>=3&&metric.projectKeys.length>=2;body.textContent=qualified?metric.averageScore+'% selesai bersama · pola boleh dipakai untuk ranking independen.':'Belum memenuhi ambang 3 hand-off dan 2 proyek; belum dibagikan atau digunakan.';row.append(meta,body);collaborationList.append(row)})}}
+ const forecastList=root.querySelector('#coreSiasForecastList');if(forecastList){forecastList.replaceChildren();const latest=(S.core.missionRuns||[]).slice().reverse().find(run=>run&&run.siasForecast);const calibration=coreSiasForecastCalibration(S.core);const title=document.createElement('small');title.textContent='Estimasi historis · kalibrasi '+calibration.samples+' misi'+(calibration.meanAbsoluteError===null?'':' · deviasi absolut rata-rata '+calibration.meanAbsoluteError+' poin');forecastList.append(title);if(!latest){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Prediksi akan muncul setelah rencana delegasi tervalidasi. Data yang belum cukup akan ditampilkan sebagai belum tersedia.';forecastList.append(empty)}else{const forecast=latest.siasForecast;const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=forecast.available?'Risiko '+forecast.riskBand.toUpperCase()+' · indeks '+forecast.riskScore+'/100 · cakupan '+Math.round(forecast.coverage*100)+'% · keyakinan '+Math.round(forecast.confidence*100)+'%':'Prediksi belum tersedia · '+forecast.status;const body=document.createElement('p');body.textContent=latest.mission;row.append(meta,body);if(forecast.available){const eta=document.createElement('small');eta.textContent=forecast.estimatedDurationMs===null?'Estimasi historis: sampel durasi per peran belum mencukupi.':'Estimasi historis: sekitar '+Math.round(forecast.estimatedDurationMs/60000*10)/10+' menit.';row.append(eta);forecast.taskRisks.filter(item=>item.riskBand==='high'||item.riskBand==='elevated').forEach(item=>{const signal=document.createElement('small');signal.textContent='Risiko tugas '+item.taskId+' ('+item.agent+'): '+item.riskBand+' · '+item.riskScore+'/100 dari '+item.samples+' bukti.';row.append(signal)});forecast.handoffRisks.filter(item=>item.riskBand==='high'||item.riskBand==='elevated').forEach(item=>{const signal=document.createElement('small');signal.textContent='Hand-off '+item.from+' → '+item.to+': '+item.riskBand+' · '+item.riskScore+'/100.';row.append(signal)});const copy={builder_checkpoint:'Tambahkan checkpoint kecil setelah implementasi.',tester_regression:'Perkuat regression test pada area perubahan.',guardian_review:'Prioritaskan review batas keamanan dan data.',release_hold:'Tahan keputusan rilis sampai bukti tambahan tersedia.',handoff_checkpoint:'Tambahkan checkpoint pada serah-terima antaragen.'};forecast.recommendations.forEach(code=>{if(copy[code]){const recommendation=document.createElement('small');recommendation.textContent='Mitigasi: '+copy[code];row.append(recommendation)}})}forecastList.append(row)}}
  const memoryList=root.querySelector('#coreSharedMemoryList');
  if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
   S.core.sharedMemory.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=item.category+' · '+item.agent;const body=document.createElement('p');body.textContent=item.text;row.append(meta,body);memoryList.append(row)})}
