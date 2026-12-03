@@ -1324,12 +1324,14 @@ function coreSiasEvolutionRecord(state,run,scores,now=Date.now()){
   const stat=profile.strategyStats[assignment.strategyId];
   stat.samples=Math.min(10000,stat.samples+1);stat.scoreTotal=Math.min(stat.samples*100,stat.scoreTotal+score);stat.averageScore=Math.round(stat.scoreTotal/stat.samples);
   if(score>=70)stat.successes=Math.min(stat.samples,stat.successes+1);else stat.failures=stat.samples-stat.successes;
-  if(assignment.arm==='challenger'){
-   profile.trial.challengerSamples=Math.min(10,profile.trial.challengerSamples+1);
-   profile.trial.challengerScoreTotal=Math.min(profile.trial.challengerSamples*100,profile.trial.challengerScoreTotal+score);
-  }else{
-   profile.trial.championSamples=Math.min(10,profile.trial.championSamples+1);
-   profile.trial.championScoreTotal=Math.min(profile.trial.championSamples*100,profile.trial.championScoreTotal+score);
+  if(profile.challengerId){
+   if(assignment.arm==='challenger'){
+    profile.trial.challengerSamples=Math.min(10,profile.trial.challengerSamples+1);
+    profile.trial.challengerScoreTotal=Math.min(profile.trial.challengerSamples*100,profile.trial.challengerScoreTotal+score);
+   }else{
+    profile.trial.championSamples=Math.min(10,profile.trial.championSamples+1);
+    profile.trial.championScoreTotal=Math.min(profile.trial.championSamples*100,profile.trial.championScoreTotal+score);
+   }
   }
   evolution.history.push({agent,strategyId:assignment.strategyId,arm:assignment.arm,result:'sampled',score,comparisonScore:assignment.arm==='challenger'?(profile.trial.championSamples?Math.round(profile.trial.championScoreTotal/profile.trial.championSamples):0):profile.trial.challengerSamples?Math.round(profile.trial.challengerScoreTotal/profile.trial.challengerSamples):0,runId:coreCleanText(run.id,100),at});
   records.push({agent,strategyId:assignment.strategyId,arm:assignment.arm,score});
