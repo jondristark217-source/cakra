@@ -1010,6 +1010,7 @@ function createCakraCore(options={}){
  function recordEvent(event={}){const item=addEvent(event.type||'activity',event.detail||'',event.agent||'core',event.taskId||state.activeTaskId);save();return item}
  function requestApproval(input={}){
   const taskId=String(input.taskId||state.activeTaskId||''),action=String(input.action||'').slice(0,60),scope=String(input.scope||'').slice(0,180),agent=String(input.agent||'core').slice(0,40);
+  if(!taskId||taskId!==state.activeTaskId||taskById(taskId)?.status!=='running')throw new Error('Persetujuan harus terikat pada misi aktif.');
   if(!approvalActions.has(action)||forbidden.has(action)||!approvalRoles[action]?.includes(agent))throw new Error('Aksi atau peran tidak diizinkan meminta persetujuan Core.');
   const prior=state.approvals.find(x=>x.status==='pending'&&x.taskId===taskId&&x.action===action&&x.scope===scope&&x.agent===agent);if(prior)return prior;
   const item={id:idFactory(),taskId,agent,action,scope,reason:String(input.reason||'Persetujuan pengguna diperlukan.').slice(0,500),status:'pending',createdAt:now(),resolvedAt:0,consumedAt:0};
