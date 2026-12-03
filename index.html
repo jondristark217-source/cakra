@@ -980,6 +980,7 @@ function createCakraCore(options={}){
  };
  const forbidden=new Set(['secret_read','credential_export','unrestricted_shell','raw_database_admin','disable_security']);
  const approvalActions=new Set(['deploy','publish','merge','remote_delete','database_write','send_message','external_share','purchase','production_config_change']);
+ const approvalRoles={deploy:['release'],publish:['release'],merge:['release'],remote_delete:['guardian'],database_write:['builder'],send_message:['builder'],external_share:['release','guardian'],purchase:['builder'],production_config_change:['release']};
  const policy={
   project_read:['architect','builder','tester','guardian','release','report'],project_write:['builder'],test:['builder','tester','guardian','release'],
   sandbox_exec:['builder','tester'],sandbox_terminal:['builder'],memory_write:['builder'],skill_write:['builder'],skill_read:['architect','builder','tester','guardian','release','report'],
@@ -1008,6 +1009,7 @@ function createCakraCore(options={}){
  function recordEvent(event={}){const item=addEvent(event.type||'activity',event.detail||'',event.agent||'core',event.taskId||state.activeTaskId);save();return item}
  function requestApproval(input={}){
   const taskId=String(input.taskId||state.activeTaskId||''),action=String(input.action||'').slice(0,60),scope=String(input.scope||'').slice(0,180),agent=String(input.agent||'core').slice(0,40);
+  if(!approvalActions.has(action)||forbidden.has(action)||!approvalRoles[action]?.includes(agent))throw new Error('Aksi atau peran tidak diizinkan meminta persetujuan Core.');
   const prior=state.approvals.find(x=>x.status==='pending'&&x.taskId===taskId&&x.action===action&&x.scope===scope&&x.agent===agent);if(prior)return prior;
   const item={id:idFactory(),taskId,agent,action,scope,reason:String(input.reason||'Persetujuan pengguna diperlukan.').slice(0,500),status:'pending',createdAt:now(),resolvedAt:0,consumedAt:0};
   state.approvals.push(item);state.approvals=state.approvals.slice(-50);addEvent('approval.requested',agent+' meminta izin '+action+' pada '+(scope||'cakupan tidak disebutkan'),agent,taskId);save();return item;
@@ -1018,8 +1020,9 @@ function createCakraCore(options={}){
  }
  function authorize(input={}){
   const agent=String(input.agent||'').trim(),action=String(input.action||'').trim(),scope=String(input.scope||'').trim();
-  if(!agent||!action||forbidden.has(action)||(!approvalActions.has(action)&&!Object.hasOwn(policy,action)))return {decision:'deny',message:'Core menolak aksi yang tidak dikenal atau dilarang.'};
+  if(!agent||!Object.hasOwn(capabilities,agent)||!action||forbidden.has(action)||(!approvalActions.has(action)&&!Object.hasOwn(policy,action)))return {decision:'deny',message:'Core menolak aksi yang tidak dikenal atau dilarang.'};
   if(approvalActions.has(action)){
+   if(!approvalRoles[action]?.includes(agent))return {decision:'deny',message:'Peran '+agent+' tidak berwenang meminta persetujuan untuk '+action+'.'};
    const taskId=String(input.taskId||state.activeTaskId||'');
    const grant=state.approvals.find(x=>x.status==='approved'&&!x.consumedAt&&x.taskId===taskId&&x.agent===agent&&x.action===action&&x.scope===scope);
    if(grant){grant.consumedAt=now();addEvent('authorization.granted','Persetujuan sekali pakai digunakan untuk '+action,agent,grant.taskId);save();return {decision:'allow',message:'Persetujuan pengguna terverifikasi.',approvalId:grant.id}}
