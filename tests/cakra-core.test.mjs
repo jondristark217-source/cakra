@@ -68,6 +68,18 @@ function extractFunction(name) {
   assert.fail(name + ' has an unterminated body');
 }
 
+function primeRuntimeEvidence(state) {
+  for (const agent of ['tester', 'guardian', 'release']) {
+    state.sias.agentMetrics[agent] = {
+      samples: 8,
+      averageScore: 90,
+      successes: 8,
+      failures: 0,
+      updatedAt: 100,
+    };
+  }
+}
+
 function loadCore() {
   const names = [
     'coreCleanText',
@@ -106,6 +118,9 @@ function loadCore() {
     'coreNormalizeSiasOrchestration',
     'coreSiasOrchestrationAdvance',
     'coreSiasOrchestrationSummary',
+    'coreNormalizeSiasRuntime',
+    'coreSiasRuntimePolicy',
+    'coreSiasRuntimeSummary',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -957,6 +972,7 @@ test('SIAS v4 normalizes orchestration state to a bounded, task-scoped journal',
 test('SIAS v4 autonomously dispatches dependency-ready work in bounded dynamic waves', () => {
   const core = loadCore();
   const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
   const run = core.coreCreateMissionRun(state, 'Orchestrate a bounded mission', 'project-v4', 1000);
   const plan = [
     { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
@@ -999,6 +1015,7 @@ test('SIAS v4 autonomously dispatches dependency-ready work in bounded dynamic w
 test('SIAS v4 blocks failed dependency descendants without retrying or reassigning agents', () => {
   const core = loadCore();
   const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
   const run = core.coreCreateMissionRun(state, 'Respect failed dependencies', 'project-v4-failure', 2000);
   const plan = [
     { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
@@ -1069,6 +1086,7 @@ test('failed missions settle unstarted delegated tasks as skipped and never leav
 test('SIAS v4 transitively skips every descendant of a failed dependency in one decision', () => {
   const core = loadCore();
   const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
   const run = core.coreCreateMissionRun(state, 'Close transitive dependency failures', 'project-v4-chain', 11000);
   const plan = [
     { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
@@ -1100,4 +1118,166 @@ test('SIAS v4 transitively skips every descendant of a failed dependency in one 
     ['final-report', 'release-check']
   );
   assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+
+test('SIAS v5 conservatively serializes work when verified agent evidence is insufficient', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const decision = core.coreSiasRuntimePolicy(state, [
+    { id: 'review-ui', agent: 'tester', dependsOn: [] },
+    { id: 'review-security', agent: 'guardian', dependsOn: [] },
+  ], 1000);
+
+  assert.equal(decision.mode, 'conservative');
+  assert.equal(decision.parallelism, 1);
+  assert.equal(decision.reasonCode, 'insufficient_history');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui']);
+  assert.equal(decision.maxParallel, 2);
+});
+
+test('SIAS v5 enables two-agent concurrency only with qualified reliability evidence', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
+  const decision = core.coreSiasRuntimePolicy(state, [
+    { id: 'review-ui', agent: 'tester', dependsOn: [] },
+    { id: 'review-security', agent: 'guardian', dependsOn: [] },
+    { id: 'release-check', agent: 'release', dependsOn: [] },
+  ], 1100);
+
+  assert.equal(decision.mode, 'adaptive_parallel');
+  assert.equal(decision.parallelism, 2);
+  assert.equal(decision.reasonCode, 'qualified_agent_evidence');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+  assert.equal(decision.evidenceCoverage, 1);
+  assert.ok(decision.confidence >= 0.5);
+});
+
+test('SIAS v5 selects the best-supported agent and stays serial when peer evidence is weak', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  state.sias.agentMetrics.tester = { samples: 8, averageScore: 94, successes: 8, failures: 0, updatedAt: 1 };
+  state.sias.agentMetrics.guardian = { samples: 9, averageScore: 63, successes: 6, failures: 3, updatedAt: 1 };
+
+  const decision = core.coreSiasRuntimePolicy(state, [
+    { id: 'review-ui', agent: 'tester', dependsOn: [] },
+    { id: 'review-security', agent: 'guardian', dependsOn: [] },
+  ], 1200);
+
+  assert.equal(decision.mode, 'conservative');
+  assert.equal(decision.parallelism, 1);
+  assert.equal(decision.reasonCode, 'low_agent_reliability');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui']);
+  assert.equal(decision.evidenceCoverage, 0.5);
+});
+
+test('SIAS v5 never dispatches two tasks to the same agent concurrently', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
+  const decision = core.coreSiasRuntimePolicy(state, [
+    { id: 'review-ui', agent: 'tester', dependsOn: [] },
+    { id: 'review-followup', agent: 'tester', dependsOn: [] },
+    { id: 'review-security', agent: 'guardian', dependsOn: [] },
+  ], 1300);
+
+  assert.equal(decision.parallelism, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+});
+
+test('SIAS v5 keeps Builder exclusive even when all other agents have strong evidence', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
+  const decision = core.coreSiasRuntimePolicy(state, [
+    { id: 'review-ui', agent: 'tester', dependsOn: [] },
+    { id: 'build-core', agent: 'builder', dependsOn: [] },
+    { id: 'review-security', agent: 'guardian', dependsOn: [] },
+  ], 1400);
+
+  assert.equal(decision.mode, 'conservative');
+  assert.equal(decision.parallelism, 1);
+  assert.equal(decision.reasonCode, 'builder_exclusive');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['build-core']);
+});
+
+test('SIAS v5 runtime snapshots sanitize task IDs, clamp parallelism, and bound decision history', () => {
+  const core = loadCore();
+  const tasks = [
+    { id: 'review-ui', agent: 'tester', task: 'Review UI.' },
+    { id: 'review-security', agent: 'guardian', task: 'Review security.' },
+  ];
+  const normalized = core.coreNormalizeSiasRuntime({
+    version: 5,
+    mode: 'adaptive_parallel',
+    parallelism: 99,
+    maxParallel: 99,
+    evidenceCoverage: 4,
+    confidence: -1,
+    reasonCode: 'untrusted arbitrary text',
+    decisionCount: 99,
+    decisionHistory: Array.from({ length: 10 }, (_, index) => ({
+      sequence: index + 1,
+      taskIds: ['review-ui', 'unknown-task'],
+      parallelism: 99,
+      reasonCode: 'untrusted',
+      evidenceCoverage: 5,
+      confidence: 5,
+      at: 2000 + index,
+    })),
+    updatedAt: 3000,
+  }, tasks, 'running');
+
+  assert.equal(normalized.version, 5);
+  assert.equal(normalized.maxParallel, 2);
+  assert.ok([1, 2].includes(normalized.parallelism));
+  assert.ok(normalized.evidenceCoverage >= 0 && normalized.evidenceCoverage <= 1);
+  assert.ok(normalized.confidence >= 0 && normalized.confidence <= 1);
+  assert.equal(normalized.reasonCode, 'insufficient_history');
+  assert.equal(normalized.decisionHistory.length, 8);
+  assert.ok(normalized.decisionHistory.every(item => item.taskIds.every(id => ['review-ui', 'review-security'].includes(id))));
+  assert.ok(normalized.decisionHistory.every(item => item.parallelism <= 2));
+});
+
+test('SIAS v5 integrates adaptive dispatch and records an auditable runtime decision', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  primeRuntimeEvidence(state);
+  const run = core.coreCreateMissionRun(state, 'Adapt runtime concurrency safely', 'project-v5-runtime', 4000);
+  const plan = [
+    { id: 'build-core', agent: 'builder', task: 'Implement the bounded runtime foundation.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review runtime behavior.', dependsOn: ['build-core'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review runtime safety.', dependsOn: ['build-core'] },
+  ];
+
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 4100));
+  let decision = core.coreSiasOrchestrationAdvance(state, run.id, 4200);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['build-core']);
+  core.coreUpdateDelegationTask(state, run.id, 'build-core', 'completed', 'Builder output verified.', 4300);
+
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 4400);
+  assert.equal(decision.status, 'dispatched');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+  assert.equal(run.runtimeIntelligence.parallelism, 2);
+  assert.equal(run.runtimeIntelligence.maxParallel, 2);
+  assert.equal(run.runtimeIntelligence.decisionHistory.at(-1).reasonCode, 'qualified_agent_evidence');
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v5 runtime history is part of the hard safety invariant and summary', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Validate runtime snapshot', 'project-v5-safety', 5000);
+  core.coreSetDelegationPlan(state, run.id, core.coreDefaultDelegationPlan(), 5100);
+
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  const summary = core.coreSiasRuntimeSummary(state, run.id);
+  assert.equal(summary.maxParallel, 2);
+  assert.equal(summary.parallelism, 1);
+  assert.equal(summary.mode, 'conservative');
+  assert.equal(summary.decisionCount, 0);
+
+  run.runtimeIntelligence.maxParallel = 4;
+  assert.equal(core.coreSiasSafetyInvariant(state), false);
 });
