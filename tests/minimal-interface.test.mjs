@@ -91,3 +91,53 @@ test('project name is not duplicated in the compact header and remains renameabl
   assert.ok(html.includes("if(action==='rename'){showRenameProject();return}"));
   assert.ok(html.includes("if(kind==='rename')"));
 });
+
+
+test('non-Cakra JSON imports are rejected instead of replacing the workspace', () => {
+  const match = html.match(/function isCakraBackup\\(raw\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, 'isCakraBackup must validate backup structure before import');
+  const context = {};
+  vm.runInNewContext(match[0] + ';globalThis.validateBackup = isCakraBackup;', context);
+
+  assert.equal(context.validateBackup({
+    format: 'cakra-backup-v1',
+    projects: { 'p-valid': { name: 'Valid', files: { 'index.html': '<!doctype html>' } } }
+  }), true);
+  assert.equal(context.validateBackup({
+    projects: { 'legacy-project': { name: 'Legacy', files: {} } }
+  }), true, 'legacy backups without a format marker remain importable');
+  assert.equal(context.validateBackup({ format: 'memori-cakra', profile: {}, userMemory: [] }), false);
+  assert.equal(context.validateBackup({ unrelated: true }), false);
+  assert.equal(context.validateBackup({ projects: [] }), false);
+  assert.equal(context.validateBackup({ projects: {} }), false);
+  assert.ok(html.includes('if(!isCakraBackup(raw))'), 'importFile must reject invalid backup data before replacing S');
+});
+
+test('project IDs inherited from Object.prototype cannot become the active project', () => {
+  const match = html.match(/function normalizeState\\(raw\\)\\{[^\\n]*\\}/);
+  assert.ok(match, 'normalizeState must exist');
+  const context = {
+    starter: { 'index.html': '<!doctype html>' },
+    defaultState: () => ({
+      cur: 'fallback-project',
+      projects: {
+        'fallback-project': {
+          name: 'Fallback',
+          files: { 'index.html': '<!doctype html>' },
+          chat: [], versions: [], meta: {}, spec: '', tests: []
+        }
+      }
+    })
+  };
+  vm.runInNewContext(match[0] + ';globalThis.normalize = normalizeState;', context);
+
+  for (const inheritedId of ['toString', 'hasOwnProperty', 'valueOf', '__defineGetter__']) {
+    const restored = context.normalize({
+      cur: inheritedId,
+      projects: {
+        'safe-project': { name: 'Safe', files: { 'index.html': '<!doctype html>' } }
+      }
+    });
+    assert.equal(restored.cur, 'safe-project', inheritedId + ' must not resolve through Object.prototype');
+  }
+});
