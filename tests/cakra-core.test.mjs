@@ -94,6 +94,7 @@ function loadCore() {
     'coreAuthorizeTool',
     'coreCreateMissionRun',
     'coreUpdateMissionStage',
+    'coreMissionAcceptanceGate',
     'coreFinishMissionRun',
     'coreInterruptActiveMission',
     'coreValidateDelegationPlan',
