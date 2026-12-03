@@ -85,6 +85,8 @@ function loadCore() {
     'coreFinishMissionRun',
     'coreInterruptActiveMission',
     'coreUpdateDelegationTask',
+    'safeTestSelector',
+    'extractTestSpec',
     'coreAttachDelegationPlan',
     'coreParseDelegationBlock',
     'coreDelegationWaves',
@@ -447,4 +449,14 @@ test('mission journal persists delegation tasks and sanitizes task outcomes', ()
   const restored = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.missionRuns[0].delegation.tasks.length, 3);
   assert.equal(restored.missionRuns[0].delegation.tasks[0].status, 'completed');
+});
+
+
+test('acceptance-test extraction stops before the separate delegation JSON block', () => {
+  const core = loadCore();
+  const output = '<<<TESTS>>>[{\"expect\":\"exists\",\"sel\":\"[data-testid=app]\"}]<<<ENDTESTS>>>\\n' +
+    '<<<DELEGATION>>>[{}]<<<ENDDELEGATION>>>';
+  const tests = core.extractTestSpec(output);
+  assert.equal(tests.length, 1);
+  assert.equal(tests[0].expect, 'exists');
 });
