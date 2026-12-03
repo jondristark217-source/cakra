@@ -735,7 +735,7 @@ html,body{background:var(--bg);color:var(--text)}
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
         <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
-        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div><h4 class="core-panel-title">Prediksi misi</h4><div class="core-memory-list" id="coreSiasForecastList"></div><h4 class="core-panel-title">Orkestrasi misi · SIAS v4</h4><div class="core-memory-list" id="coreSiasOrchestrationList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div><h4 class="core-panel-title">Prediksi misi</h4><div class="core-memory-list" id="coreSiasForecastList"></div><h4 class="core-panel-title">Orkestrasi misi · SIAS v5</h4><div class="core-memory-list" id="coreSiasOrchestrationList"></div><h4 class="core-panel-title">Intelijen runtime adaptif</h4><div class="core-memory-list" id="coreSiasRuntimeList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
@@ -919,6 +919,7 @@ function coreNormalizeState(raw){
   currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
   startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
   summary:safeJournalText(item.summary),siasForecast:coreNormalizeSiasForecast(item.siasForecast),orchestration:coreNormalizeSiasOrchestration(item.orchestration,(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),task:coreCleanText(task.task,500)})).filter(task=>task.id&&task.task),runStatuses.includes(item.status)?item.status:'interrupted'),
+  runtimeIntelligence:coreNormalizeSiasRuntime(item.runtimeIntelligence,(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder'})).filter(task=>task.id),runStatuses.includes(item.status)?item.status:'interrupted'),
   delegation:(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder',task:coreCleanText(task.task,500),dependsOn:(Array.isArray(task.dependsOn)?task.dependsOn:[]).map(value=>coreCleanText(value,40)).slice(0,6),status:['pending','running','completed','failed','skipped'].includes(task.status)?task.status:'pending',result:safeJournalText(task.result),startedAt:Number(task.startedAt)||0,finishedAt:Number(task.finishedAt)||0})).filter(task=>task.id&&task.task),
   stages:missionStageIds.map(stageId=>{
    const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
@@ -1076,6 +1077,19 @@ function coreSiasSafetyInvariant(state){
   return orchestration.waveHistory.every(item=>item&&Number.isInteger(item.wave)&&item.wave>=1&&item.wave<=8&&Number.isFinite(item.at)&&Array.isArray(item.taskIds)&&item.taskIds.length>=1&&item.taskIds.length<=2&&new Set(item.taskIds).size===item.taskIds.length&&item.taskIds.every(id=>taskIds.has(id)));
  });
  if(!orchestrationValid)return false;
+ const runtimeReasons=['plan_validated','insufficient_history','low_agent_reliability','qualified_agent_evidence','builder_exclusive','single_ready_task','one_qualified_agent','distinct_agent_limit','no_ready_tasks','awaiting_outcome','all_tasks_completed','task_outcomes_require_attention','dependencies_blocked','dispatch_limit_reached','runtime_policy_invalid','mission_completed','mission_stopped','mission_interrupted','mission_failed','mission_attention'];
+ const runtimeStatuses=['ready','running','completed','attention','blocked','stopped','interrupted','halted'];
+ const runtimeValid=(Array.isArray(state.missionRuns)?state.missionRuns:[]).every(run=>{
+  const runtime=run&&run.runtimeIntelligence;if(!runtime)return true;
+  const taskById=new Map((Array.isArray(run.delegation)?run.delegation:[]).map(task=>[task.id,task]));
+  if(runtime.version!==5||!runtimeStatuses.includes(runtime.status)||!['conservative','adaptive_parallel'].includes(runtime.mode)||runtime.maxParallel!==2||![1,2].includes(runtime.parallelism)||(runtime.mode==='adaptive_parallel'&&runtime.parallelism!==2)||(runtime.mode==='conservative'&&runtime.parallelism!==1)||!Number.isFinite(runtime.evidenceCoverage)||runtime.evidenceCoverage<0||runtime.evidenceCoverage>1||!Number.isFinite(runtime.confidence)||runtime.confidence<0||runtime.confidence>1||!runtimeReasons.includes(runtime.reasonCode)||!Number.isInteger(runtime.decisionCount)||runtime.decisionCount<0||runtime.decisionCount>8||!Array.isArray(runtime.decisionHistory)||runtime.decisionHistory.length>8||runtime.decisionCount!==runtime.decisionHistory.length||!Number.isFinite(runtime.updatedAt))return false;
+  return runtime.decisionHistory.every((item,index)=>{
+   if(!item||item.sequence!==index+1||!Number.isInteger(item.sequence)||item.sequence<1||item.sequence>8||!Array.isArray(item.taskIds)||item.taskIds.length<1||item.taskIds.length>2||new Set(item.taskIds).size!==item.taskIds.length||!item.taskIds.every(id=>taskById.has(id))||![1,2].includes(item.parallelism)||item.parallelism!==item.taskIds.length||!runtimeReasons.includes(item.reasonCode)||!Number.isFinite(item.evidenceCoverage)||item.evidenceCoverage<0||item.evidenceCoverage>1||!Number.isFinite(item.confidence)||item.confidence<0||item.confidence>1||!Number.isFinite(item.at))return false;
+   if(item.taskIds.length===2){const roles=item.taskIds.map(id=>taskById.get(id)?.agent);if(new Set(roles).size!==2||roles.includes('builder'))return false;}
+   return true;
+  });
+ });
+ if(!runtimeValid)return false;
  return Object.entries(sias.collaborationMetrics).every(([key,metric])=>{
   const parts=String(key).split('>');if(parts.length!==2||!coreSiasPairKey(parts[0],parts[1]))return false;
   return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&metric.samples<=10000&&Number.isFinite(metric.successes)&&metric.successes>=0&&metric.successes<=metric.samples&&Number.isFinite(metric.failures)&&metric.failures===metric.samples-metric.successes&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100&&metric.averageScore===Math.round(metric.successes/Math.max(1,metric.samples)*100)&&Array.isArray(metric.projectKeys)&&metric.projectKeys.length<=12&&new Set(metric.projectKeys).size===metric.projectKeys.length&&metric.projectKeys.every(value=>typeof value==='string'&&/^[a-f0-9]{8}$/.test(value));
@@ -1229,7 +1243,12 @@ function coreSetDelegationPlan(state,runId,plan,now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!Array.isArray(plan))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run)return null;
  const validated=coreValidateDelegationPlan(plan);if(!validated)return null;
- run.delegation=validated.map(task=>({...task,status:'pending',result:'',startedAt:0,finishedAt:0}));run.siasForecast=coreSiasMissionForecast(state,validated,now);run.orchestration=coreNormalizeSiasOrchestration({version:4,status:'ready',maxParallel:2,dispatchCount:0,blockedTaskIds:[],waveHistory:[],lastDecision:'plan_validated',updatedAt:Number(now)||Date.now()},run.delegation,run.status);run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return run.delegation;
+ run.delegation=validated.map(task=>({...task,status:'pending',result:'',startedAt:0,finishedAt:0}));
+ const at=Number(now)||Date.now();
+ run.siasForecast=coreSiasMissionForecast(state,validated,at);
+ run.orchestration=coreNormalizeSiasOrchestration({version:4,status:'ready',maxParallel:2,dispatchCount:0,blockedTaskIds:[],waveHistory:[],lastDecision:'plan_validated',updatedAt:at},run.delegation,run.status);
+ run.runtimeIntelligence=coreNormalizeSiasRuntime({version:5,status:'ready',mode:'conservative',parallelism:1,maxParallel:2,evidenceCoverage:0,confidence:0,reasonCode:'plan_validated',decisionCount:0,decisionHistory:[],updatedAt:at},run.delegation,run.status);
+ run.updatedAt=at;state.updatedAt=at;return run.delegation;
 }
 function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.now()){
  const allowed=['running','completed','failed','skipped'];
@@ -1272,6 +1291,89 @@ function coreSiasOrchestrationSummary(state,runId){
   lastDecision:orchestration?orchestration.lastDecision:''
  };
 }
+
+function coreNormalizeSiasRuntime(raw,delegation=[],runStatus='running'){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||Number(raw.version)!==5)return null;
+ const tasks=Array.isArray(delegation)?delegation:[];
+ const taskById=new Map(tasks.filter(task=>task&&typeof task.id==='string').map(task=>[task.id,task]));
+ const taskIds=new Set(taskById.keys());
+ const statuses=['ready','running','completed','attention','blocked','stopped','interrupted','halted'];
+ const reasons=['plan_validated','insufficient_history','low_agent_reliability','qualified_agent_evidence','builder_exclusive','single_ready_task','one_qualified_agent','distinct_agent_limit','no_ready_tasks','awaiting_outcome','all_tasks_completed','task_outcomes_require_attention','dependencies_blocked','dispatch_limit_reached','runtime_policy_invalid','mission_completed','mission_stopped','mission_interrupted','mission_failed','mission_attention'];
+ let status=statuses.includes(raw.status)?raw.status:'ready';
+ if(runStatus!=='running'&&status==='running')status=runStatus==='completed'?'completed':runStatus==='stopped'?'stopped':runStatus==='interrupted'?'interrupted':'attention';
+ const history=(Array.isArray(raw.decisionHistory)?raw.decisionHistory:[]).filter(item=>item&&typeof item==='object').map(item=>{
+  const ids=[...new Set((Array.isArray(item.taskIds)?item.taskIds:[]).map(value=>coreCleanText(value,40)).filter(id=>taskIds.has(id)))].slice(0,2);
+  const at=Math.max(0,Number(item.at)||0);
+  if(!ids.length||!at)return null;
+  if(ids.length===2){
+   const roles=ids.map(id=>taskById.get(id)?.agent);
+   if(new Set(roles).size!==2||roles.includes('builder'))return null;
+  }
+  const parallelism=Number(item.parallelism)===2&&ids.length===2?2:1;
+  return {taskIds:ids,parallelism,reasonCode:reasons.includes(item.reasonCode)?item.reasonCode:'insufficient_history',evidenceCoverage:Math.round(Math.max(0,Math.min(1,Number(item.evidenceCoverage)||0))*100)/100,confidence:Math.round(Math.max(0,Math.min(1,Number(item.confidence)||0))*100)/100,at};
+ }).filter(Boolean).slice(-8).map((item,index)=>({...item,sequence:index+1}));
+ const last=history.length?history[history.length-1]:null;
+ const parallelism=last&&last.parallelism===2?2:1;
+ return {
+  version:5,status,mode:parallelism===2?'adaptive_parallel':'conservative',parallelism,maxParallel:2,
+  evidenceCoverage:last?last.evidenceCoverage:Math.round(Math.max(0,Math.min(1,Number(raw.evidenceCoverage)||0))*100)/100,
+  confidence:last?last.confidence:Math.round(Math.max(0,Math.min(1,Number(raw.confidence)||0))*100)/100,
+  reasonCode:reasons.includes(raw.reasonCode)?raw.reasonCode:'insufficient_history',
+  decisionCount:history.length,decisionHistory:history,updatedAt:Math.max(0,Number(raw.updatedAt)||0)
+ };
+}
+function coreSiasRuntimePolicy(state,readyTasks,now=Date.now()){
+ const allowedAgents=['builder','tester','guardian','release'];
+ const tasks=(Array.isArray(readyTasks)?readyTasks:[]).filter(task=>task&&typeof task==='object'&&/^[a-z][a-z0-9-]{1,39}$/.test(coreCleanText(task.id,40))&&allowedAgents.includes(task.agent));
+ const at=Number(now)||Date.now();
+ const fallback=reasonCode=>({mode:'conservative',parallelism:tasks.length?1:0,maxParallel:2,taskIds:tasks.length?[tasks[0].id]:[],evidenceCoverage:0,confidence:0,reasonCode,at});
+ if(!state||!coreSiasSafetyInvariant(state))return fallback('runtime_policy_invalid');
+ if(!tasks.length)return {mode:'conservative',parallelism:0,maxParallel:2,taskIds:[],evidenceCoverage:0,confidence:0,reasonCode:'no_ready_tasks',at};
+ const profiles=tasks.map((task,index)=>{
+  const metric=state.sias&&state.sias.agentMetrics&&state.sias.agentMetrics[task.agent]||{};
+  const samples=Math.max(0,Math.min(10000,Number(metric.samples)||0));
+  const score=Math.max(0,Math.min(100,Number(metric.averageScore)||0));
+  const confidence=Math.min(1,samples/10);
+  const eligible=samples>=5&&score>=80;
+  return {task,index,samples,score,confidence,eligible,quality:score*(0.5+confidence*0.5)};
+ }).sort((a,b)=>b.quality-a.quality||a.index-b.index);
+ const qualified=profiles.filter(profile=>profile.eligible);
+ const evidenceCoverage=Math.round(qualified.length/profiles.length*100)/100;
+ const confidence=Math.round(profiles.reduce((sum,profile)=>sum+profile.confidence,0)/profiles.length*100)/100;
+ const builder=profiles.find(profile=>profile.task.agent==='builder');
+ let selected=[];
+ let reasonCode='insufficient_history';
+ if(builder){
+  selected=[builder];reasonCode='builder_exclusive';
+ }else if(profiles.length===1){
+  selected=[profiles[0]];reasonCode='single_ready_task';
+ }else{
+  const distinct=[];const seenAgents=new Set();
+  profiles.forEach(profile=>{if(profile.eligible&&!seenAgents.has(profile.task.agent)){seenAgents.add(profile.task.agent);distinct.push(profile)}});
+  if(distinct.length>=2){
+   selected=distinct.slice(0,2);reasonCode='qualified_agent_evidence';
+  }else{
+   selected=[distinct[0]||profiles[0]];
+   if(profiles.some(profile=>profile.samples>=5&&profile.score<80))reasonCode='low_agent_reliability';
+   else if(qualified.length>1)reasonCode='distinct_agent_limit';
+   else if(qualified.length===1)reasonCode='one_qualified_agent';
+   else reasonCode='insufficient_history';
+  }
+ }
+ const parallelism=selected.length===2?2:1;
+ return {mode:parallelism===2?'adaptive_parallel':'conservative',parallelism,maxParallel:2,taskIds:selected.map(profile=>profile.task.id),evidenceCoverage,confidence,reasonCode,at};
+}
+function coreSiasRuntimeSummary(state,runId){
+ const run=state&&Array.isArray(state.missionRuns)?state.missionRuns.find(item=>item&&item.id===runId):null;
+ const runtime=run&&run.runtimeIntelligence;
+ return {
+  status:runtime?runtime.status:'not_started',mode:runtime?runtime.mode:'not_started',
+  parallelism:runtime?runtime.parallelism:1,maxParallel:2,
+  evidenceCoverage:runtime?runtime.evidenceCoverage:0,confidence:runtime?runtime.confidence:0,
+  decisionCount:runtime?runtime.decisionCount:0,reasonCode:runtime?runtime.reasonCode:'plan_not_validated',
+  lastDecision:runtime&&runtime.decisionHistory.length?runtime.decisionHistory[runtime.decisionHistory.length-1]:null
+ };
+}
 function coreSiasOrchestrationAdvance(state,runId,now=Date.now()){
  const at=Number(now)||Date.now();
  const halted=reason=>({status:'halted',reason,taskIds:[],tasks:[],blockedTaskIds:[]});
@@ -1297,30 +1399,43 @@ function coreSiasOrchestrationAdvance(state,runId,now=Date.now()){
  const running=run.delegation.filter(task=>task.status==='running');
  if(running.length){
   orchestration.status='running';orchestration.lastDecision='waiting_for_running_tasks';orchestration.updatedAt=at;run.orchestration=orchestration;
+  if(run.runtimeIntelligence){run.runtimeIntelligence.status='running';run.runtimeIntelligence.reasonCode='awaiting_outcome';run.runtimeIntelligence.updatedAt=at;}
   return {status:'waiting',reason:'tasks_still_running',taskIds:[],tasks:[],blockedTaskIds:orchestration.blockedTaskIds.slice()};
  }
  const pending=run.delegation.filter(task=>task.status==='pending');
  if(!pending.length){
   const attention=run.delegation.some(task=>task.status==='failed'||task.status==='skipped');
   orchestration.status=attention?'attention':'completed';orchestration.lastDecision=attention?'terminal_outcome_requires_attention':'all_tasks_completed';orchestration.updatedAt=at;run.orchestration=orchestration;
+  if(run.runtimeIntelligence){run.runtimeIntelligence.status=attention?'attention':'completed';run.runtimeIntelligence.reasonCode=attention?'task_outcomes_require_attention':'all_tasks_completed';run.runtimeIntelligence.updatedAt=at;}
   return {status:orchestration.status,reason:orchestration.lastDecision,taskIds:[],tasks:[],blockedTaskIds:orchestration.blockedTaskIds.slice()};
  }
  const ready=pending.filter(task=>(task.dependsOn||[]).every(id=>byId.get(id)?.status==='completed'));
  if(!ready.length){
   orchestration.status='blocked';orchestration.lastDecision='no_dependency_ready';orchestration.updatedAt=at;run.orchestration=orchestration;
+  if(run.runtimeIntelligence){run.runtimeIntelligence.status='blocked';run.runtimeIntelligence.reasonCode='dependencies_blocked';run.runtimeIntelligence.updatedAt=at;}
   return {status:'blocked',reason:'no_dependency_ready',taskIds:[],tasks:[],blockedTaskIds:pending.map(task=>task.id)};
  }
- if(orchestration.dispatchCount>=8)return halted('wave_limit_reached');
- const builder=ready.find(task=>task.agent==='builder');
- const selected=builder?[builder]:ready.slice(0,2);
+ if(orchestration.dispatchCount>=8){
+  if(run.runtimeIntelligence){run.runtimeIntelligence.status='halted';run.runtimeIntelligence.reasonCode='dispatch_limit_reached';run.runtimeIntelligence.updatedAt=at;}
+  return halted('wave_limit_reached');
+ }
+ const runtimeDecision=coreSiasRuntimePolicy(state,ready,at);
+ const selected=runtimeDecision.taskIds.map(id=>byId.get(id)).filter(Boolean);
+ if(!selected.length||selected.length!==runtimeDecision.taskIds.length||selected.length>2||(selected.some(task=>task.agent==='builder')&&selected.length!==1))return halted('runtime_policy_invalid');
+ const runtimeSnapshot=run.runtimeIntelligence;
+ if(!runtimeSnapshot)return halted('runtime_policy_invalid');
  const started=[];
  for(const task of selected){
-  const updated=coreUpdateDelegationTask(state,runId,task.id,'running','Dijadwalkan otomatis oleh SIAS v4.',at);
+  const updated=coreUpdateDelegationTask(state,runId,task.id,'running','Dijadwalkan otomatis oleh SIAS v5 · '+runtimeDecision.reasonCode+'.',at);
   if(!updated)return halted('task_transition_rejected');
   started.push(updated);
  }
  orchestration.dispatchCount=Math.min(8,(Number(orchestration.dispatchCount)||0)+1);
- orchestration.status='running';orchestration.lastDecision=builder?'builder_exclusive_dispatch':'dependency_ready_parallel_dispatch';orchestration.updatedAt=at;
+ orchestration.status='running';orchestration.lastDecision=selected.some(task=>task.agent==='builder')?'builder_exclusive_dispatch':selected.length===2?'adaptive_parallel_dispatch':'conservative_serial_dispatch';orchestration.updatedAt=at;
+ runtimeSnapshot.status='running';runtimeSnapshot.mode=runtimeDecision.mode;runtimeSnapshot.parallelism=runtimeDecision.parallelism;runtimeSnapshot.maxParallel=2;runtimeSnapshot.evidenceCoverage=runtimeDecision.evidenceCoverage;runtimeSnapshot.confidence=runtimeDecision.confidence;runtimeSnapshot.reasonCode=runtimeDecision.reasonCode;
+ runtimeSnapshot.decisionHistory.push({sequence:Math.min(8,runtimeSnapshot.decisionHistory.length+1),taskIds:started.map(task=>task.id),parallelism:runtimeDecision.parallelism,reasonCode:runtimeDecision.reasonCode,evidenceCoverage:runtimeDecision.evidenceCoverage,confidence:runtimeDecision.confidence,at});
+ runtimeSnapshot.decisionHistory=runtimeSnapshot.decisionHistory.slice(-8).map((item,index)=>({...item,sequence:index+1}));
+ runtimeSnapshot.decisionCount=runtimeSnapshot.decisionHistory.length;runtimeSnapshot.updatedAt=at;run.runtimeIntelligence=runtimeSnapshot;
  orchestration.waveHistory=Array.isArray(orchestration.waveHistory)?orchestration.waveHistory:[];
  orchestration.waveHistory.push({wave:orchestration.dispatchCount,taskIds:started.map(task=>task.id),at});
  orchestration.waveHistory=orchestration.waveHistory.slice(-8);
@@ -1364,6 +1479,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  const at=Number(now)||Date.now();
  run.status=status;
  if(run.orchestration){run.orchestration.status=status==='completed'?'completed':status==='stopped'?'stopped':status==='interrupted'?'interrupted':'attention';run.orchestration.lastDecision='mission_'+status;run.orchestration.updatedAt=at;}
+ if(run.runtimeIntelligence){run.runtimeIntelligence.status=status==='completed'?'completed':status==='stopped'?'stopped':status==='interrupted'?'interrupted':'attention';run.runtimeIntelligence.reasonCode=status==='completed'?'mission_completed':status==='stopped'?'mission_stopped':status==='interrupted'?'mission_interrupted':status==='failed'?'mission_failed':'mission_attention';run.runtimeIntelligence.updatedAt=at;}
  run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]\s*[^\s,;]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
  run.updatedAt=at;run.finishedAt=at;
  if(Array.isArray(run.delegation))run.delegation.forEach(task=>{
@@ -1481,6 +1597,7 @@ function renderCoreOverview(){
  const siasList=root.querySelector('#coreSiasAgentList');if(siasList){siasList.replaceChildren();const labels={architect:'Bima · Arsitek',builder:'Laras · Pembangun',tester:'Raka · Penguji',guardian:'Danu · Penjaga',release:'Sekar · Perilis',report:'Nadi · Laporan'};Object.keys(labels).forEach(agent=>{const metric=S.core.sias?.agentMetrics?.[agent]||{samples:0,averageScore:0};const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=labels[agent]+' · '+metric.samples+' bukti';const body=document.createElement('p');body.textContent=metric.samples?('Quality score '+metric.averageScore+'/100 · '+metric.successes+' berhasil · '+metric.failures+' perlu perbaikan'):'Belum ada bukti performa terverifikasi.';row.append(meta,body);siasList.append(row)})}
  const collaborationList=root.querySelector('#coreSiasCollaborationList');if(collaborationList){collaborationList.replaceChildren();const pairs=Object.entries(S.core.sias?.collaborationMetrics||{}).sort((a,b)=>Number(b[1].samples)-Number(a[1].samples)||a[0].localeCompare(b[0]));if(!pairs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada bukti hand-off antaragen. Pola baru dibagikan setelah minimal 3 hand-off dari 2 proyek.';collaborationList.append(empty)}else{pairs.forEach(([key,metric])=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=key.replace('>',' → ')+' · '+metric.samples+' hand-off · '+metric.projectKeys.length+' proyek';const body=document.createElement('p');const qualified=metric.samples>=3&&metric.projectKeys.length>=2;body.textContent=qualified?metric.averageScore+'% selesai bersama · pola boleh dipakai untuk ranking independen.':'Belum memenuhi ambang 3 hand-off dan 2 proyek; belum dibagikan atau digunakan.';row.append(meta,body);collaborationList.append(row)})}}
  const orchestrationList=root.querySelector('#coreSiasOrchestrationList');if(orchestrationList){orchestrationList.replaceChildren();const latest=(S.core.missionRuns||[]).slice().reverse().find(run=>run&&run.orchestration);const summary=latest?coreSiasOrchestrationSummary(S.core,latest.id):null;const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=summary?'Status '+summary.status.toUpperCase()+' · '+summary.completedCount+' selesai · '+summary.failedCount+' gagal · '+summary.skippedCount+' dilewati · '+summary.runningCount+' berjalan · '+summary.waveCount+' wave':'Orkestrator aktif setelah task graph tervalidasi.';const body=document.createElement('p');body.textContent=summary?'Batas paralel '+summary.maxParallel+'; Builder berjalan eksklusif. '+(summary.blockedTaskIds.length?'Dependensi terblokir: '+summary.blockedTaskIds.join(', '):'Tidak ada dependensi terblokir.')+' Keputusan terakhir: '+(summary.lastDecision||'belum ada'):'Penjadwalan dinamis mengikuti hasil aktual dan dependency; tanpa retry atau pergantian agent otomatis.';row.append(meta,body);orchestrationList.append(row)}
+ const runtimeList=root.querySelector('#coreSiasRuntimeList');if(runtimeList){runtimeList.replaceChildren();const latest=(S.core.missionRuns||[]).slice().reverse().find(run=>run&&run.runtimeIntelligence);if(!latest){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Intelijen runtime aktif setelah task graph tervalidasi. Tanpa bukti historis yang cukup, scheduler berjalan serial.';runtimeList.append(empty)}else{const summary=coreSiasRuntimeSummary(S.core,latest.id);const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent='Mode '+summary.mode.toUpperCase()+' · concurrency '+summary.parallelism+'/'+summary.maxParallel+' · cakupan bukti '+Math.round(summary.evidenceCoverage*100)+'% · confidence '+Math.round(summary.confidence*100)+'%';const body=document.createElement('p');body.textContent='Status '+summary.status.toUpperCase()+' · '+summary.decisionCount+' keputusan runtime · alasan '+summary.reasonCode+'. '+(summary.lastDecision?'Task terakhir: '+summary.lastDecision.taskIds.join(', ')+'.':'Belum ada task yang didispatch.');row.append(meta,body);runtimeList.append(row)}}
  const forecastList=root.querySelector('#coreSiasForecastList');if(forecastList){forecastList.replaceChildren();const latest=(S.core.missionRuns||[]).slice().reverse().find(run=>run&&run.siasForecast);const calibration=coreSiasForecastCalibration(S.core);const title=document.createElement('small');title.textContent='Estimasi historis · kalibrasi '+calibration.samples+' misi'+(calibration.meanAbsoluteError===null?'':' · deviasi absolut rata-rata '+calibration.meanAbsoluteError+' poin');forecastList.append(title);if(!latest){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Prediksi akan muncul setelah rencana delegasi tervalidasi. Data yang belum cukup akan ditampilkan sebagai belum tersedia.';forecastList.append(empty)}else{const forecast=latest.siasForecast;const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=forecast.available?'Risiko '+forecast.riskBand.toUpperCase()+' · indeks '+forecast.riskScore+'/100 · cakupan '+Math.round(forecast.coverage*100)+'% · keyakinan '+Math.round(forecast.confidence*100)+'%':'Prediksi belum tersedia · '+forecast.status;const body=document.createElement('p');body.textContent=latest.mission;row.append(meta,body);if(forecast.available){const eta=document.createElement('small');eta.textContent=forecast.estimatedDurationMs===null?'Estimasi historis: sampel durasi per peran belum mencukupi.':'Estimasi historis: sekitar '+Math.round(forecast.estimatedDurationMs/60000*10)/10+' menit.';row.append(eta);forecast.taskRisks.filter(item=>item.riskBand==='high'||item.riskBand==='elevated').forEach(item=>{const signal=document.createElement('small');signal.textContent='Risiko tugas '+item.taskId+' ('+item.agent+'): '+item.riskBand+' · '+item.riskScore+'/100 dari '+item.samples+' bukti.';row.append(signal)});forecast.handoffRisks.filter(item=>item.riskBand==='high'||item.riskBand==='elevated').forEach(item=>{const signal=document.createElement('small');signal.textContent='Hand-off '+item.from+' → '+item.to+': '+item.riskBand+' · '+item.riskScore+'/100.';row.append(signal)});const copy={builder_checkpoint:'Tambahkan checkpoint kecil setelah implementasi.',tester_regression:'Perkuat regression test pada area perubahan.',guardian_review:'Prioritaskan review batas keamanan dan data.',release_hold:'Tahan keputusan rilis sampai bukti tambahan tersedia.',handoff_checkpoint:'Tambahkan checkpoint pada serah-terima antaragen.'};forecast.recommendations.forEach(code=>{if(copy[code]){const recommendation=document.createElement('small');recommendation.textContent='Mitigasi: '+copy[code];row.append(recommendation)}})}forecastList.append(row)}}
  const memoryList=root.querySelector('#coreSharedMemoryList');
  if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
@@ -2177,6 +2294,8 @@ async function runMission(mission,opts={}){
    if(decision.status==='attention'){delegationFailed=true;break}
    if(decision.status!=='dispatched')throw new Error('Orkestrasi berhenti: '+(decision.reason||decision.status)+'.');
    const runnable=decision.tasks;
+   const runtimeSummary=coreSiasRuntimeSummary(S.core,journalRun.id);
+   activity('Runtime Intelligence','Mode '+runtimeSummary.mode+' · concurrency '+runnable.length+'/2 · bukti '+Math.round(runtimeSummary.evidenceCoverage*100)+'% · '+runtimeSummary.reasonCode+'.');
    runnable.forEach(task=>{
     setAgentStatus(task.agent,'run','Delegasi: '+task.id);
     activity(AGENTS[task.agent]?.label||task.agent,'Menerima tugas '+task.id+': '+task.task);

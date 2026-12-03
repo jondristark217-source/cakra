@@ -1281,3 +1281,12 @@ test('SIAS v5 runtime history is part of the hard safety invariant and summary',
   run.runtimeIntelligence.maxParallel = 4;
   assert.equal(core.coreSiasSafetyInvariant(state), false);
 });
+
+test('SIAS v5 is wired into mission execution and a text-safe adaptive runtime dashboard', () => {
+  assert.match(html, /id="coreSiasRuntimeList"/);
+  assert.match(html, /coreSiasRuntimeSummary\(S\.core/);
+  assert.match(html, /coreSiasRuntimePolicy\(state,ready,at\)/);
+  assert.ok(html.includes("const runtimeList=root.querySelector('#coreSiasRuntimeList')"));
+  assert.match(html, /Mode '\+summary\.mode\.toUpperCase\(\)/);
+  assert.match(html, /SIAS v5/);
+});
