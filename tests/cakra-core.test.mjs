@@ -500,3 +500,28 @@ test('SIAS optimizer cannot add agents, change task instructions, bypass depende
   assert.equal(result.plan[0].agent, 'builder');
   assert.equal(result.plan[result.plan.length - 1].agent, 'release');
 });
+
+
+test('SIAS does not learn from stopped or interrupted missions', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Interrupted mission', 'project-2', 2000);
+  core.coreUpdateMissionStage(state, run.id, 'builder', 'completed', 'Partial implementation', 2100);
+  core.coreFinishMissionRun(state, run.id, 'interrupted', 'User reloaded the app', 2200);
+  assert.equal(state.sias.evidenceCount, 0);
+  assert.equal(state.sias.agentMetrics.builder.samples, 0);
+});
+
+test('SIAS records adaptive strategy decisions in bounded audit history', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const plan = core.coreDefaultDelegationPlan();
+  state.sias.evidenceCount = 5;
+  state.sias.agentMetrics.guardian = {samples:5,averageScore:95,successes:5,failures:0,updatedAt:1};
+  state.sias.agentMetrics.tester = {samples:5,averageScore:70,successes:5,failures:0,updatedAt:1};
+  const result = core.coreOptimizeDelegationPlan(state, plan, 5000);
+  assert.equal(result.adaptive, true);
+  assert.equal(state.sias.strategyHistory.length, 1);
+  assert.equal(state.sias.strategyHistory[0].reason, 'evidence_ranked_independent_tasks');
+  assert.equal(state.sias.strategyHistory[0].order[1], 'guardian:review-security');
+});
