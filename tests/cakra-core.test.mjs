@@ -89,6 +89,10 @@ function loadCore() {
     'coreSetDelegationPlan',
     'coreUpdateDelegationTask',
     'coreDefaultDelegationPlan',
+    'coreRecordMissionOutcome',
+    'coreSiasAgentScore',
+    'coreOptimizeDelegationPlan',
+    'coreSiasSafetyInvariant',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -404,4 +408,95 @@ test('acceptance test parsing stops cleanly before the delegation JSON block', (
   assert.equal(tests.length, 1);
   assert.equal(tests[0].expect, 'exists');
   assert.equal(plan.length, 1);
+});
+
+
+test('SIAS normalization defaults to bounded mode and bounds imported learning history', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({
+    sias: {
+      mode: 'unbounded',
+      minSamples: 0,
+      learningHistory: Array.from({ length: 60 }, (_, index) => ({
+        runId: 'run-' + index, status: 'completed', at: index,
+        agentScores: { builder: 999, guardian: -4 },
+      })),
+    },
+  });
+  assert.equal(state.sias.mode, 'bounded');
+  assert.equal(state.sias.minSamples, 5);
+  assert.equal(state.sias.learningHistory.length, 40);
+  assert.equal(state.sias.learningHistory[39].agentScores.builder, 100);
+  assert.equal(state.sias.learningHistory[39].agentScores.guardian, 0);
+});
+
+test('mission outcomes update evidence-based agent metrics once and ignore unverified pending tasks', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Improve Cakra reliability', 'project-1', 1000);
+  core.coreSetDelegationPlan(state, run.id, [
+    { id: 'build', agent: 'builder', task: 'Implement the approved reliability improvements.' },
+    { id: 'test', agent: 'tester', task: 'Verify acceptance criteria and regression coverage.', dependsOn: ['build'] },
+    { id: 'guard', agent: 'guardian', task: 'Review storage, permissions, and security boundaries.', dependsOn: ['build'] },
+    { id: 'release', agent: 'release', task: 'Assess release readiness and unverified deployment claims.', dependsOn: ['test', 'guard'] },
+  ], 1100);
+  core.coreUpdateDelegationTask(state, run.id, 'build', 'completed', 'Build verified', 1200);
+  core.coreUpdateDelegationTask(state, run.id, 'test', 'completed', 'All tests passed', 1300);
+  core.coreUpdateDelegationTask(state, run.id, 'guard', 'failed', 'Security regression found', 1400);
+  core.coreUpdateMissionStage(state, run.id, 'architect', 'completed', 'Plan accepted', 1500);
+  core.coreFinishMissionRun(state, run.id, 'attention', 'Guardian found a regression', 1600);
+
+  assert.equal(state.sias.evidenceCount, 1);
+  assert.equal(state.sias.agentMetrics.builder.samples, 1);
+  assert.equal(state.sias.agentMetrics.builder.averageScore, 100);
+  assert.equal(state.sias.agentMetrics.tester.averageScore, 100);
+  assert.equal(state.sias.agentMetrics.guardian.averageScore, 0);
+  assert.equal(state.sias.agentMetrics.release.samples, 0);
+  assert.equal(core.coreRecordMissionOutcome(state, run.id, 1700), null);
+});
+
+test('SIAS waits for minimum evidence then reorders only independent delegation tasks', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const plan = core.coreDefaultDelegationPlan();
+  const before = JSON.stringify(plan);
+  let result = core.coreOptimizeDelegationPlan(state, plan, 2000);
+  assert.equal(result.adaptive, false);
+  assert.equal(result.reason, 'insufficient_evidence');
+  assert.equal(JSON.stringify(plan), before);
+
+  for (let index = 0; index < 5; index += 1) {
+    state.sias.evidenceCount += 1;
+    state.sias.agentMetrics.guardian.samples += 1;
+    state.sias.agentMetrics.guardian.averageScore = 95;
+    state.sias.agentMetrics.tester.samples += 1;
+    state.sias.agentMetrics.tester.averageScore = 70;
+  }
+  result = core.coreOptimizeDelegationPlan(state, plan, 3000);
+  assert.equal(result.adaptive, true);
+  assert.equal(result.plan[0].agent, 'builder');
+  assert.equal(result.plan[1].agent, 'guardian');
+  assert.equal(result.plan[2].agent, 'tester');
+  assert.equal(result.plan[3].agent, 'release');
+  assert.deepEqual(result.plan.map(task => task.id).sort(), plan.map(task => task.id).sort());
+  assert.equal(core.coreValidateDelegationPlan(result.plan).length, 4);
+  assert.equal(JSON.stringify(plan), before);
+});
+
+test('SIAS optimizer cannot add agents, change task instructions, bypass dependencies, or modify safety mode', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const plan = core.coreDefaultDelegationPlan();
+  state.sias.evidenceCount = 10;
+  for (const agent of ['builder', 'tester', 'guardian', 'release']) {
+    state.sias.agentMetrics[agent].samples = 10;
+    state.sias.agentMetrics[agent].averageScore = 100;
+  }
+  const result = core.coreOptimizeDelegationPlan(state, plan, 4000);
+  assert.equal(state.sias.mode, 'bounded');
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  assert.deepEqual(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]),
+    plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
+  assert.equal(result.plan[0].agent, 'builder');
+  assert.equal(result.plan[result.plan.length - 1].agent, 'release');
 });
