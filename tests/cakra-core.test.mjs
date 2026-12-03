@@ -233,3 +233,12 @@ test('expires pending and approved permissions when their originating task ends'
     taskId: task.id,
   }).decision, 'deny');
 });
+
+test('does not create orphaned approval requests without an active mission', () => {
+  const { core } = makeCore();
+  assert.throws(() => core.requestApproval({
+    agent: 'release',
+    action: 'deploy',
+    scope: 'production',
+  }), /misi aktif/i);
+});
