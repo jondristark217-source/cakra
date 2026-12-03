@@ -274,6 +274,9 @@ test('an active mission is marked interrupted after reload and is never resumed 
   const state = core.coreNormalizeState({});
   const run = core.coreCreateMissionRun(state, 'Long running task', 'project-3', 5000);
   core.coreUpdateMissionStage(state, run.id, 'builder', 'running', 'Building files', 5100);
+  const plan = core.coreDefaultDelegationPlan();
+  core.coreAttachDelegationPlan(state, run.id, plan, 5120);
+  core.coreUpdateDelegationTask(state, run.id, 'implement-core', 'running', 'Builder started', 5130);
 
   const interrupted = core.coreInterruptActiveMission(state, 'The page was reloaded', 5200);
   assert.equal(interrupted.id, run.id);
@@ -282,6 +285,7 @@ test('an active mission is marked interrupted after reload and is never resumed 
   assert.equal(state.activeRunId, null);
   assert.equal(state.status, 'attention');
   assert.equal(state.missionRuns[0].currentStage, 'builder');
+  assert.equal(state.missionRuns[0].delegation.tasks[0].status, 'skipped');
   assert.equal(core.coreInterruptActiveMission(state, 'again', 5300), null);
 });
 
