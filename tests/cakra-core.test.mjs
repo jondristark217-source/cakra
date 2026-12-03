@@ -277,6 +277,48 @@ test('mission and single-agent failures leave the Core in a terminal state', () 
 });
 
 
+test('Mission Outcome Gate requires real acceptance assertions and clean runtime evidence before success', () => {
+  const core = loadCore();
+
+  const smokeOnly = core.coreMissionAcceptanceGate([], {
+    passed: 1, total: 1, errors: [], notes: []
+  });
+  assert.equal(smokeOnly.ok, false);
+  assert.ok(smokeOnly.reasons.includes('acceptance_criteria_missing'));
+
+  const actionOnly = core.coreMissionAcceptanceGate([
+    { do: 'click', sel: '[data-testid=save]', safe: true },
+    { do: 'wait', ms: 100 }
+  ], { passed: 3, total: 3, errors: [], notes: [] });
+  assert.equal(actionOnly.ok, false);
+  assert.ok(actionOnly.reasons.includes('acceptance_criteria_missing'));
+
+  const verified = core.coreMissionAcceptanceGate([
+    { expect: 'exists', sel: '[data-testid=save]' },
+    { expect: 'text', sel: '[data-testid=status]', has: 'Ready' }
+  ], { passed: 3, total: 3, errors: [], notes: [] });
+  assert.equal(verified.ok, true);
+  assert.equal(verified.assertionCount, 2);
+
+  const failedAssertion = core.coreMissionAcceptanceGate([
+    { expect: 'exists', sel: '[data-testid=save]' }
+  ], { passed: 1, total: 2, errors: [], notes: [] });
+  assert.equal(failedAssertion.ok, false);
+  assert.ok(failedAssertion.reasons.includes('acceptance_tests_failed'));
+
+  const runtimeFailure = core.coreMissionAcceptanceGate([
+    { expect: 'exists', sel: '[data-testid=save]' }
+  ], { passed: 2, total: 2, errors: ['Unhandled rejection'], notes: [] });
+  assert.equal(runtimeFailure.ok, false);
+  assert.ok(runtimeFailure.reasons.includes('runtime_errors'));
+
+  const unsafeSelector = core.coreMissionAcceptanceGate([
+    { expect: 'exists', sel: 'body' }
+  ], { passed: 2, total: 2, errors: [], notes: [] });
+  assert.equal(unsafeSelector.ok, false);
+  assert.ok(unsafeSelector.reasons.includes('acceptance_criteria_missing'));
+});
+
 test('mission journal creates a bounded, ordered execution record with a durable active pointer', () => {
   const core = loadCore();
   const state = core.coreNormalizeState({});
