@@ -903,17 +903,7 @@ test('SIAS v3 persists forecasts, calibrates only terminal evidence, and records
   core.coreSetDelegationPlan(state, stopped.id, plan, 4100);
   core.coreFinishMissionRun(state, stopped.id, 'stopped', 'User stopped the run', 4200);
   assert.equal(state.sias.forecastHistory.length, 1);
-  assert.equal(core.coreSiasSafetyInvariant(state), true, JSON.stringify({
-    collectiveValid: core.coreSiasCollectiveInvariant(state),
-    collectivePolicy: state.sias.collective,
-    runs: state.missionRuns.map(run => ({
-      id: run.id,
-      status: run.status,
-      teams: run.collaborationTeams,
-      expectedTeams: core.coreSiasCollectiveTeams(run.delegation),
-      tasks: run.delegation.map(task => ({ id: task.id, agent: task.agent, dependsOn: task.dependsOn, status: task.status }))
-    }))
-  }));
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
 });
 
 test('SIAS v3 sanitizes imported forecast snapshots and bounds its calibration history', () => {

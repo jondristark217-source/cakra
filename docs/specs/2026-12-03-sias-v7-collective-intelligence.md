@@ -1,6 +1,6 @@
 # SIAS v7 — Collective Intelligence & Emergent Agent Collaboration
 
-**Status:** Implementation candidate for `main`  
+**Status:** Implemented on `main`  
 **Date:** 2026-12-03  
 **Target:** Cakra Core, standalone HTML/JavaScript application
 

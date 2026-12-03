@@ -1616,11 +1616,12 @@ function coreSetDelegationPlan(state,runId,plan,now=Date.now()){
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run)return null;
  const validated=coreValidateDelegationPlan(plan);if(!validated)return null;
  run.delegation=validated.map(task=>({...task,status:'pending',result:'',startedAt:0,finishedAt:0}));
+ run.collaborationTeams=coreSiasCollectiveTeams(run.delegation);
  const at=Number(now)||Date.now();
  run.siasForecast=coreSiasMissionForecast(state,validated,at);
  run.orchestration=coreNormalizeSiasOrchestration({version:4,status:'ready',maxParallel:2,dispatchCount:0,blockedTaskIds:[],waveHistory:[],lastDecision:'plan_validated',updatedAt:at},run.delegation,run.status);
  run.runtimeIntelligence=coreNormalizeSiasRuntime({version:5,status:'ready',mode:'conservative',parallelism:1,maxParallel:2,evidenceCoverage:0,confidence:0,reasonCode:'plan_validated',decisionCount:0,decisionHistory:[],updatedAt:at},run.delegation,run.status);
- run.evolutionAssignments=coreSiasEvolutionAssignments(state,run.delegation,at);run.evolutionRecordedAt=0;run.collaborationTeams=coreSiasCollectiveTeams(run.delegation);
+ run.evolutionAssignments=coreSiasEvolutionAssignments(state,run.delegation,at);run.evolutionRecordedAt=0;
  run.updatedAt=at;state.updatedAt=at;return run.delegation;
 }
 function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.now()){
