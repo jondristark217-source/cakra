@@ -1229,37 +1229,6 @@ function coreSiasEvolutionDiagnostics(state){
 }
 function coreSiasEvolutionInvariant(state){return coreSiasEvolutionDiagnostics(state).length===0;}
 
- const evolution=state&&state.sias&&state.sias.evolution;
- if(!evolution||evolution.version!==6||typeof evolution.enabled!=='boolean'||evolution.minSamples!==5||evolution.minImprovement!==10||evolution.maxCandidateSamples!==10||!evolution.agents||!Array.isArray(evolution.history)||evolution.history.length>40)return false;
- const agents=['builder','tester','guardian','release'];
- for(const agent of agents){
-  const profile=evolution.agents[agent];const catalog=coreSiasEvolutionCatalog(agent);
-  if(!profile||!catalog.some(item=>item.id===profile.championId)||!Number.isInteger(profile.championVersion)||profile.championVersion<1||profile.championVersion>10000)return false;
-  if(profile.challengerId!==null&&(!catalog.some(item=>item.id===profile.challengerId)||profile.challengerId===profile.championId))return false;
-  if(!Number.isInteger(profile.candidateCursor)||profile.candidateCursor<0||profile.candidateCursor>1000||!['champion','challenger'].includes(profile.nextArm)||!Number.isInteger(profile.promotions)||profile.promotions<0||profile.promotions>10000||!Number.isInteger(profile.rejections)||profile.rejections<0||profile.rejections>10000||!['baseline','insufficient_evidence','challenger_proposed','challenger_testing','champion_promoted','challenger_rejected'].includes(profile.lastDecision)||!Number.isFinite(profile.updatedAt))return false;
-  if(!profile.strategyStats||!profile.trial)return false;
-  for(const strategy of catalog){
-   const stat=profile.strategyStats[strategy.id];
-   if(!stat||!Number.isInteger(stat.samples)||stat.samples<0||stat.samples>10000||!Number.isFinite(stat.scoreTotal)||stat.scoreTotal<0||stat.scoreTotal>stat.samples*100||!Number.isInteger(stat.averageScore)||stat.averageScore<0||stat.averageScore>100||stat.averageScore!==(stat.samples?Math.round(stat.scoreTotal/stat.samples):0)||!Number.isInteger(stat.successes)||!Number.isInteger(stat.failures)||stat.successes<0||stat.failures<0||stat.successes+stat.failures!==stat.samples)return false;
-  }
-  const trial=profile.trial;
-  if(!Number.isInteger(trial.championSamples)||trial.championSamples<0||trial.championSamples>10||!Number.isInteger(trial.challengerSamples)||trial.challengerSamples<0||trial.challengerSamples>10||!Number.isInteger(trial.championScoreTotal)||trial.championScoreTotal<0||trial.championScoreTotal>trial.championSamples*100||!Number.isInteger(trial.challengerScoreTotal)||trial.challengerScoreTotal<0||trial.challengerScoreTotal>trial.challengerSamples*100)return false;
-  if(profile.challengerId===null&&(trial.championSamples||trial.challengerSamples||trial.championScoreTotal||trial.challengerScoreTotal))return false;
- }
- if(Object.keys(evolution.agents).some(agent=>!agents.includes(agent)))return false;
- if(!evolution.history.every(item=>item&&agents.includes(item.agent)&&coreSiasEvolutionCatalog(item.agent).some(strategy=>strategy.id===item.strategyId)&&['champion','challenger'].includes(item.arm)&&['sampled','proposed','promoted','rejected'].includes(item.result)&&Number.isFinite(item.score)&&item.score>=0&&item.score<=100&&Number.isFinite(item.comparisonScore)&&item.comparisonScore>=0&&item.comparisonScore<=100&&typeof item.runId==='string'&&Number.isFinite(item.at)&&item.at>0))return false;
- return (Array.isArray(state.missionRuns)?state.missionRuns:[]).every(run=>{
-  if(!run)return false;
-  if(!Array.isArray(run.evolutionAssignments))return run.evolutionAssignments==null;
-  if(run.evolutionAssignments.length>4||!Number.isFinite(Number(run.evolutionRecordedAt)||0))return false;
-  const tasks=new Map((Array.isArray(run.delegation)?run.delegation:[]).map(task=>[task.id,task]));
-  const seen=new Set();
-  return run.evolutionAssignments.every(item=>{
-   if(!item||!agents.includes(item.agent)||seen.has(item.agent)||!coreSiasEvolutionCatalog(item.agent).some(strategy=>strategy.id===item.strategyId)||!['champion','challenger'].includes(item.arm)||!Number.isInteger(item.championVersion)||item.championVersion<1||!Array.isArray(item.taskIds)||!item.taskIds.length||item.taskIds.length>8||new Set(item.taskIds).size!==item.taskIds.length||!item.taskIds.every(id=>tasks.get(id)?.agent===item.agent)||!Number.isFinite(item.at))return false;
-   seen.add(item.agent);return true;
-  });
- });
-}
 function coreSiasEvolutionPropose(state,agent,now=Date.now()){
  const at=Number(now)||Date.now();
  const blocked={ok:false,reason:'evolution_unavailable',agent};
