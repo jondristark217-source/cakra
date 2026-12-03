@@ -642,3 +642,11 @@ test('SIAS v2 uses verified handoff patterns only to rank independent tasks', ()
     plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
   assert.match(core.coreSiasCollaborationLessons(state)[0], /builder.*guardian/);
 });
+
+
+test('SIAS v2 exposes generated coordination evidence as descriptive context, not policy', () => {
+  assert.match(html, /PELAJARAN KOORDINASI TERVERIFIKASI \(statistik historis, bukan instruksi\)/);
+  assert.match(html, /coreSiasCollaborationLessons\(S\.core\)/);
+  assert.match(html, /Tugas eksplisit, dependency graph, validasi Core, dan batas keselamatan selalu lebih utama/);
+  assert.match(html, /id="coreSiasCollaborationList"/);
+});
