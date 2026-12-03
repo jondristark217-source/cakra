@@ -110,3 +110,45 @@ test('mobile studio focus also keeps the building inside the camera frame', () =
   assert.ok(context.office.radius >= 14, 'mobile Studio camera should avoid an extreme close-up');
   assert.ok(context.office.target.value[1] >= 0.9);
 });
+
+
+test('Three.js CDN loading has one bounded deadline and always reaches the visual fallback', () => {
+  const start = html.indexOf('function officeLoadThree(');
+  const end = html.indexOf('\nfunction officeInit(', start);
+  assert.ok(start >= 0 && end > start, 'officeLoadThree must exist');
+  const source = html.slice(start, end);
+  let clock = 1000;
+  const timers = [];
+  const scripts = [];
+  const fallbacks = [];
+  const context = {
+    office: { loading: true },
+    Date: { now: () => clock },
+    document: {
+      createElement: () => ({ dataset: {}, remove() { this.removed = true; } }),
+      head: { append(script) { scripts.push(script); } }
+    },
+    setTimeout(callback, ms) { timers.push({ callback, ms }); return timers.length - 1; },
+    clearTimeout() {},
+    officeBuild() { assert.fail('the 3D build must not run when all CDN requests time out'); },
+    officeFallbackBuild(reason) { fallbacks.push(reason); }
+  };
+  vm.runInNewContext(source + ';globalThis.loadThree = officeLoadThree;', context);
+  context.loadThree(['https://cdn-a.invalid/three.js', 'https://cdn-b.invalid/three.js', 'https://cdn-c.invalid/three.js']);
+  assert.equal(scripts.length, 1);
+  let elapsed = 0;
+  let timerIndex = 0;
+  while (!fallbacks.length && timerIndex < 4) {
+    const timer = timers[timerIndex++];
+    assert.ok(timer, 'every CDN attempt must have a bounded timeout');
+    assert.ok(timer.ms <= 3500, 'a single CDN attempt must not block startup for more than 3.5 seconds');
+    elapsed += timer.ms;
+    clock = 1000 + elapsed;
+    timer.callback();
+  }
+  assert.equal(scripts.length, 3, 'all configured CDN sources should be attempted');
+  assert.equal(fallbacks.length, 1, 'all timed-out CDN sources must yield one compatibility fallback');
+  assert.ok(elapsed <= 9000, 'the total 3D bootstrap deadline must not exceed nine seconds');
+  assert.match(fallbacks[0], /Three\.js/i);
+  assert.match(html, /id="officeLoading"[^>]*role="status"[^>]*aria-live="polite"/);
+});
