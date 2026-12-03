@@ -919,6 +919,7 @@ function coreNormalizeState(raw){
   currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
   startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
   summary:safeJournalText(item.summary),
+  delegation:(Array.isArray(item.delegation)?item.delegation:[]).filter(task=>task&&typeof task==='object').slice(0,8).map(task=>({id:coreCleanText(task.id,40),agent:['builder','tester','guardian','release'].includes(task.agent)?task.agent:'builder',task:coreCleanText(task.task,500),dependsOn:(Array.isArray(task.dependsOn)?task.dependsOn:[]).map(value=>coreCleanText(value,40)).slice(0,6),status:['pending','running','completed','failed','skipped'].includes(task.status)?task.status:'pending',result:safeJournalText(task.result)})).filter(task=>task.id&&task.task),
   stages:missionStageIds.map(stageId=>{
    const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
    return {id:stageId,status:stageStatuses.includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(10,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
@@ -926,6 +927,52 @@ function coreNormalizeState(raw){
  })).filter(item=>item.id&&item.mission).slice(-24);
  const active=missionRuns.find(item=>item.id===source.activeRunId&&item.status==='running');
  return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,activeRunId:active?active.id:null};
+}
+function coreOrderDelegationTasks(tasks){
+ if(!Array.isArray(tasks)||!tasks.length||tasks.length>8)return null;
+ const byId=new Map(tasks.map(task=>[task.id,task]));
+ const indegree=new Map(tasks.map(task=>[task.id,task.dependsOn.length]));
+ const ordered=[];
+ while(ordered.length<tasks.length){
+  const next=tasks.find(task=>!ordered.some(done=>done.id===task.id)&&indegree.get(task.id)===0);
+  if(!next)return null;
+  ordered.push(next);
+  tasks.forEach(task=>{if(task.dependsOn.includes(next.id))indegree.set(task.id,indegree.get(task.id)-1)});
+ }
+ return ordered;
+}
+function coreValidateDelegationPlan(raw){
+ if(!Array.isArray(raw)||raw.length<1||raw.length>8)return null;
+ const allowedAgents=['builder','tester','guardian','release'];
+ const ids=new Set();
+ const tasks=[];
+ for(const item of raw){
+  if(!item||typeof item!=='object'||Array.isArray(item))return null;
+  const id=coreCleanText(item.id,40);
+  const agent=coreCleanText(item.agent,20).toLowerCase();
+  const task=coreCleanText(item.task,500);
+  if(!/^[a-z][a-z0-9-]{1,39}$/.test(id)||ids.has(id)||!allowedAgents.includes(agent)||task.length<12)return null;
+  if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt/i.test(task))return null;
+  const dependsOn=Array.isArray(item.dependsOn)?item.dependsOn.map(value=>coreCleanText(value,40)):[];
+  if(dependsOn.length>6||new Set(dependsOn).size!==dependsOn.length||dependsOn.includes(id))return null;
+  ids.add(id);tasks.push({id,agent,task,dependsOn,status:'pending',result:''});
+ }
+ if(tasks.some(task=>task.dependsOn.some(id=>!ids.has(id))))return null;
+ return coreOrderDelegationTasks(tasks);
+}
+function coreSetDelegationPlan(state,runId,plan,now=Date.now()){
+ if(!state||!Array.isArray(state.missionRuns)||!Array.isArray(plan))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run)return null;
+ const validated=coreValidateDelegationPlan(plan);if(!validated)return null;
+ run.delegation=validated.map(task=>({...task,status:'pending',result:''}));run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return run.delegation;
+}
+function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.now()){
+ const allowed=['running','completed','failed','skipped'];
+ if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run||!Array.isArray(run.delegation))return null;
+ const task=run.delegation.find(item=>item.id===taskId);if(!task)return null;
+ task.status=status;task.result=coreCleanText(result,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return task;
 }
 function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
  if(!state||typeof state!=='object')return null;
