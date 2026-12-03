@@ -115,6 +115,8 @@ test('denies secret extraction, unrestricted shell, and unknown actions', () => 
     const result = core.authorize({ agent: 'builder', action, scope: 'workspace' });
     assert.equal(result.decision, 'deny', action + ' must fail closed');
   }
+  assert.equal(core.authorize({ agent: 'tester', action: 'deploy', scope: 'production' }).decision, 'deny');
+  assert.throws(() => core.requestApproval({ agent: 'builder', action: 'unknown_external_action' }), /tidak diizinkan/i);
 });
 
 test('enforces least-privilege capabilities for project writes', () => {
