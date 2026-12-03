@@ -169,7 +169,7 @@ test('project IDs inherited from Object.prototype cannot become the active proje
 test('memory fallbacks shadow stale browser storage after failed writes and removals', () => {
   const names = ['storeGet', 'storeSet', 'storeRemove', 'sessionGet', 'sessionSet', 'sessionRemove'];
   const helpers = names.map(name => {
-    const match = html.match(new RegExp('function ' + name + '\\\\([^)]*\\\\)\\\\{[^\\\\n]*\\\\}'));
+    const match = html.match(new RegExp(String.raw\`function \${name}\\([^)]*\\)\\{[^\\n]*\\}\`));
     assert.ok(match, name + ' must exist');
     return match[0];
   });
@@ -188,7 +188,7 @@ test('memory fallbacks shadow stale browser storage after failed writes and remo
       removeItem: () => { throw new Error('storage blocked'); }
     }
   };
-  vm.runInNewContext(helpers.join('\\n') + ';globalThis.storageApi = {' + names.join(',') + '};', context);
+  vm.runInNewContext(helpers.join('\n') + ';globalThis.storageApi = {' + names.join(',') + '};', context);
 
   assert.equal(context.storageApi.storeSet('app', 'new'), false);
   assert.equal(context.storageApi.storeGet('app'), 'new', 'pending memory value must shadow stale localStorage');
