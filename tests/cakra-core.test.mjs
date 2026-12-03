@@ -1416,7 +1416,7 @@ test('SIAS v6 rejects a non-improving challenger after ten candidate samples and
   }
   const profile = state.sias.evolution.agents.guardian;
   assert.equal(profile.championId, 'baseline');
-  assert.equal(profile.challengerId, null);
+  assert.equal(profile.challengerId, 'fail_closed_first', 'the next mission should automatically test the next allowlisted candidate');
   assert.equal(profile.rejections, 1);
   const stopped = core.coreCreateMissionRun(state, 'Stopped trial', 'project-v6-stopped', 9000);
   core.coreSetDelegationPlan(state, stopped.id, [
