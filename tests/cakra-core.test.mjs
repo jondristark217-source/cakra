@@ -243,6 +243,7 @@ test('mission journal checkpoints attempts and sanitized stage outcomes', () => 
   assert.doesNotMatch(completed.detail, /sk-abcdefghijklmnopqrstuvwxyz/);
 
   core.coreUpdateMissionStage(state, run.id, 'tester', 'running', 'First test pass', 2300);
+  core.coreUpdateMissionStage(state, run.id, 'tester', 'failed', 'First attempt needs repair', 2350);
   core.coreUpdateMissionStage(state, run.id, 'tester', 'running', 'Retry after repair', 2400);
   assert.equal(run.stages.find(stage => stage.id === 'tester').attempts, 2);
   assert.equal(core.coreUpdateMissionStage(state, run.id, 'unknown', 'running', '', 2500), null);
