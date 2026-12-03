@@ -3525,8 +3525,8 @@ function officeResize(){
  if(office.focus==='office'||office.focus==='campus'){office.overviewRadius=portrait?39:27;if(!office.userZoom)office.radius=office.overviewRadius}
 }
 function officeObserveStage(){if(officeStageObserver||typeof ResizeObserver==='undefined')return;const stage=$('office3dStage');if(!stage)return;officeStageObserver=new ResizeObserver(()=>{if(office.fallback)return;if(office.started)officeResize();else if(!office.loading&&$('office3dStage').clientWidth>1&&$('office3dStage').clientHeight>1)officeVisibility()});officeStageObserver.observe(stage)}
-function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
- const stage=$('office3dStage'),officeNode=$('office3d'),rect=stage?.getBoundingClientRect?.();const target=rect&&rect.width>2&&rect.height>2?stage:officeNode;if(!target)return;
+function officeFallbackBuild(reason='Mode visual alternatif aktif.',options={}){
+ const final=options.final!==false;const stage=$('office3dStage'),officeNode=$('office3d'),rect=stage?.getBoundingClientRect?.();const target=rect&&rect.width>2&&rect.height>2?stage:officeNode;if(!target){office.fallback=final;office.started=final;office.loading=!final;$('officeLoading')?.classList.add('hidden');return;}
  $('office2dFallback')?.remove();
  const canvas=$('officeCanvas');if(canvas)canvas.style.display='none';
  const holder=document.createElement('div');holder.id='office2dFallback';holder.className='office2d-fallback';
@@ -3555,10 +3555,10 @@ function officeFallbackBuild(reason='Mode visual alternatif aktif.'){
  });
  el('text',{x:52,y:582,fill:'#a2a2a2','font-size':11,'font-family':'Arial,sans-serif'}).textContent=String(reason||'Mode visual alternatif aktif.').slice(0,120);
  holder.append(svg);target.append(holder);
- office.fallback=true;office.started=true;office.loading=false;office.raf=0;office.renderer=null;
- const campusStatus=$('campusStatusText');if(campusStatus)campusStatus.textContent='Mode kompatibilitas aktif · semua agen tetap tersedia.';
+ office.fallback=true;office.started=final;office.loading=!final;office.raf=0;office.renderer=null;
+ const campusStatus=$('campusStatusText');if(campusStatus)campusStatus.textContent=final?'Mode kompatibilitas aktif · semua agen tetap tersedia.':'Mode visual sementara aktif · 3D sedang dimuat.';
  $('officeLoading')?.classList.add('hidden');
- const caption=$('office3dCaption');if(caption)caption.textContent='Cakra · Living Campus · mode kompatibilitas';
+ const caption=$('office3dCaption');if(caption)caption.textContent=final?'Cakra · Living Campus · mode kompatibilitas':'Cakra · Living Campus · memuat 3D';
 }
 function officeHasWebGL(){
  try{
@@ -3584,19 +3584,18 @@ function officeLoadThree(sources,index=0,deadline=Date.now()+9000){
 }
 function officeInit(){
  if(office.started||office.loading)return;
- officeObserveStage();office.loading=true;
+ try{officeObserveStage()}catch(error){officeFallbackBuild('Observer ruang visual tidak tersedia. Mode visual alternatif aktif.');return}
+ office.loading=true;
  $('officeLoading').textContent='Menyiapkan kantor 3D…';$('officeLoading').classList.remove('hidden');
- requestAnimationFrame(()=>{
-  if(office.started||!office.loading)return;
-  const stage=$('office3dStage');
-  if(!stage){officeFallbackBuild('Ruang visual tidak tersedia. Mode alternatif aktif.');return;}
-  if(!officeHasWebGL()){officeFallbackBuild('WebGL tidak tersedia di browser/perangkat ini. Mode visual alternatif aktif.');return}
-  officeLoadThree([
-   'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
-   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-   'https://unpkg.com/three@0.128.0/build/three.min.js'
-  ]);
- });
+ const stage=$('office3dStage');
+ if(!stage){officeFallbackBuild('Ruang visual tidak tersedia. Mode alternatif aktif.');return}
+ if(!officeHasWebGL()){officeFallbackBuild('WebGL tidak tersedia di browser/perangkat ini. Mode visual alternatif aktif.');return}
+ officeFallbackBuild('Menyiapkan tampilan 3D…',{final:false});
+ officeLoadThree([
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'https://unpkg.com/three@0.128.0/build/three.min.js'
+ ]);
 }
 
 function officeBuild(attempt=0){
@@ -3704,7 +3703,7 @@ function officeAnimate(){
   officeAdaptQuality(office.fps);
  }
 }
-function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!document.hidden&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback)return;if(!office.started)officeInit();else{officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
+function officeVisibility(){const visible=($('panel-mission').classList.contains('active')||$('panel-studio').classList.contains('active'))&&!$('office3d').classList.contains('closed');if(visible){if(office.fallback&&office.started)return;if(!office.started&&!office.loading)officeInit();if(document.hidden){if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}return}if(office.started&&!office.fallback){officeResize();if(!office.raf)officeAnimate()}}else if(office.raf){cancelAnimationFrame(office.raf);office.raf=0}}
 $('officeLarge').addEventListener('click',()=>{const large=$('office3d').classList.toggle('large');office.radius=large?15:(office.overviewRadius||27);office.userZoom=true;$('officeLarge').textContent=large?'Normal':'Besar';setTimeout(officeResize,180)});
 $('officeClose').addEventListener('click',async()=>{const officeNode=$('office3d');if(document.fullscreenElement===officeNode){try{await document.exitFullscreen()}catch(e){}}const closed=officeNode.classList.toggle('closed');$('officeClose').textContent=closed?'Buka':'Tutup';$('officeClose').setAttribute('aria-label',closed?'Buka kantor 3D':'Tutup kantor 3D');officeVisibility()});$('officeFullscreen').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await $('office3d').requestFullscreen();else await document.exitFullscreen()}catch(e){toast('Layar penuh tidak didukung browser ini.','error')}});
 const campusControlDock=$('campusControlDock');
@@ -3877,10 +3876,24 @@ runOptionalInitializer('Tampilan misi',setupMissionMinimalUI);runOptionalInitial
 $('dismissDisclaimer').addEventListener('click',()=>{sessionSet(DISCLAIMER_KEY,'1');$('disclaimer').classList.remove('show')});function applyTheme(){const theme=S.theme==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):S.theme;document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]').content=theme==='light'?'#ffffff':'#000000';if(office.started&&office.theme!==theme){officeDispose();office.theme=theme;officeVisibility()}};if(window.matchMedia){matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(S.theme==='auto')applyTheme()});matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(S.theme==='auto')applyTheme()})}
 // Parameter koneksi lama tidak lagi diterima dari URL agar proxy/kunci tidak dapat disuntikkan lewat tautan.
 try{const url=new URL(location.href);let cleaned=false;for(const key of ['gw','gt'])if(url.searchParams.has(key)){url.searchParams.delete(key);cleaned=true}if(cleaned)history.replaceState({},'',url)}catch(e){}
-function init(){runOptionalInitializer('Kampus 3D',officeVisibility,()=>officeFallbackBuild('Kampus 3D gagal dimulai. Mode visual alternatif aktif.'));for(const project of Object.values(S.projects)){project.meta=project.meta||{};if(!Array.isArray(project.versions))project.versions=[];}renderProjectControls();activeFile=current().meta.activeFile&&current().files[current().meta.activeFile]?current().meta.activeFile:'index.html';renderTabs();loadEditor();applyTheme();reloadPreview();if(!sessionGet(DISCLAIMER_KEY))$('disclaimer').classList.add('show');checkBackupReminder();const draft=sessionGet(DRAFT_KEY);if(draft&&$('missionInput')){$('missionInput').value=draft;$('missionInput').dispatchEvent(new Event('input',{bubbles:true}))}}
+function init(){
+ runOptionalInitializer('Kampus 3D',officeVisibility,()=>officeFallbackBuild('Kampus 3D gagal dimulai. Mode visual alternatif aktif.'));
+ runOptionalInitializer('Normalisasi proyek',()=>{for(const project of Object.values(S.projects)){project.meta=project.meta&&typeof project.meta==='object'&&!Array.isArray(project.meta)?project.meta:{};if(!Array.isArray(project.versions))project.versions=[]}});
+ runOptionalInitializer('Pemilih proyek',renderProjectControls,()=>{ensureProjectSelection();renderProjectControls()});
+ runOptionalInitializer('Berkas aktif',()=>{activeFile=current().meta.activeFile&&current().files[current().meta.activeFile]?current().meta.activeFile:'index.html'});
+ runOptionalInitializer('Tab berkas',renderTabs);
+ runOptionalInitializer('Editor',loadEditor);
+ runOptionalInitializer('Tema',applyTheme);
+ runOptionalInitializer('Preview',reloadPreview);
+ runOptionalInitializer('Disclaimer',()=>{if(!sessionGet(DISCLAIMER_KEY))$('disclaimer').classList.add('show')});
+ runOptionalInitializer('Pengingat backup',checkBackupReminder);
+ runOptionalInitializer('Draft misi',()=>{const draft=sessionGet(DRAFT_KEY);if(draft&&$('missionInput')){$('missionInput').value=draft;$('missionInput').dispatchEvent(new Event('input',{bubbles:true}))}});
+}
 function labelIconButtons(root=document){root.querySelectorAll('button').forEach(button=>{if(!button.querySelector('svg,.icon')||button.hasAttribute('aria-label'))return;const label=String(button.textContent||'').replace(/\s+/g,' ').trim()||button.getAttribute('title')||('Tombol '+(button.id||'aksi'));button.setAttribute('aria-label',label.slice(0,100))})}
-labelIconButtons();const iconLabelObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.('button'))labelIconButtons(node.parentElement||document);else labelIconButtons(node)}});iconLabelObserver.observe(document.body,{childList:true,subtree:true});
-window.addEventListener('beforeunload',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}if(terminalSaveTimer){clearTimeout(terminalSaveTimer);storeSet(TERM_KEY,JSON.stringify(termState))}});init();
+runOptionalInitializer('Boot aplikasi',init,()=>{ensureProjectSelection();runOptionalInitializer('Pemilih proyek',renderProjectControls);officeFallbackBuild('Startup UI mengalami kendala. Mode visual alternatif aktif.')});
+runOptionalInitializer('Label tombol',()=>labelIconButtons());
+runOptionalInitializer('Observer ikon',()=>{const iconLabelObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.('button'))labelIconButtons(node.parentElement||document);else labelIconButtons(node)}});iconLabelObserver.observe(document.body,{childList:true,subtree:true})});
+runOptionalInitializer('Penyimpanan saat keluar',()=>window.addEventListener('beforeunload',()=>{if(saveTimer){clearTimeout(saveTimer);persist()}if(terminalSaveTimer){clearTimeout(terminalSaveTimer);storeSet(TERM_KEY,JSON.stringify(termState))}}));
 })();
 </script>
 </body>
