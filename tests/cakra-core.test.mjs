@@ -200,6 +200,14 @@ test('wires the Core into autonomous missions, direct agent sessions, and tool p
   assert.match(html, /authorize\('test'/);
   assert.match(html, /id="coreAuditBtn"/);
   assert.match(html, /function showCakraCoreAudit\(/);
+  const registryStart = html.indexOf('const CORE_AGENT_REGISTRY=[');
+  const registryEnd = html.indexOf('];', registryStart);
+  const registry = html.slice(registryStart, registryEnd);
+  for (const agent of ['architect', 'builder', 'tester', 'guardian', 'release', 'report']) {
+    assert.match(registry, new RegExp(`key:'${agent}'[^}]*memory_write`));
+  }
+  assert.match(registry, /key:'builder'[^}]*project_write/);
+  assert.doesNotMatch(registry.replace(/key:'builder'[^}]*\}/, ''), /project_write/);
 });
 
 test('checks syntax of the full inline Cakra application script', () => {
