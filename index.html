@@ -1197,7 +1197,38 @@ function coreNormalizeSiasEvolutionAssignments(raw,delegation=[]){
   return {agent,strategyId,arm:item.arm==='challenger'?'challenger':'champion',championVersion:Math.max(1,Math.min(10000,Math.floor(Number(item.championVersion)||1))),taskIds,at:Math.max(0,Number(item.at)||0)};
  }).filter(Boolean).slice(0,4);
 }
-function coreSiasEvolutionInvariant(state){
+function coreSiasEvolutionDiagnostics(state){
+ const errors=[];const evolution=state&&state.sias&&state.sias.evolution;
+ if(!evolution||evolution.version!==6||typeof evolution.enabled!=='boolean'||evolution.minSamples!==5||evolution.minImprovement!==10||evolution.maxCandidateSamples!==10||!evolution.agents||!Array.isArray(evolution.history)||evolution.history.length>40)return ['evolution_header_invalid'];
+ const agents=['builder','tester','guardian','release'];
+ for(const agent of agents){
+  const profile=evolution.agents[agent],catalog=coreSiasEvolutionCatalog(agent);
+  if(!profile){errors.push('profile_missing:'+agent);continue;}
+  if(!catalog.some(item=>item.id===profile.championId)||!Number.isInteger(profile.championVersion)||profile.championVersion<1||profile.championVersion>10000)errors.push('champion_invalid:'+agent);
+  if(profile.challengerId!==null&&(!catalog.some(item=>item.id===profile.challengerId)||profile.challengerId===profile.championId))errors.push('challenger_invalid:'+agent);
+  if(!Number.isInteger(profile.candidateCursor)||profile.candidateCursor<0||profile.candidateCursor>1000||!['champion','challenger'].includes(profile.nextArm)||!Number.isInteger(profile.promotions)||profile.promotions<0||profile.promotions>10000||!Number.isInteger(profile.rejections)||profile.rejections<0||profile.rejections>10000||!['baseline','insufficient_evidence','challenger_proposed','challenger_testing','champion_promoted','challenger_rejected'].includes(profile.lastDecision)||!Number.isFinite(profile.updatedAt))errors.push('profile_metadata_invalid:'+agent);
+  if(!profile.strategyStats||!profile.trial){errors.push('profile_stats_missing:'+agent);continue;}
+  for(const strategy of catalog){const stat=profile.strategyStats[strategy.id];if(!stat||!Number.isInteger(stat.samples)||stat.samples<0||stat.samples>10000||!Number.isFinite(stat.scoreTotal)||stat.scoreTotal<0||stat.scoreTotal>stat.samples*100||!Number.isInteger(stat.averageScore)||stat.averageScore<0||stat.averageScore>100||stat.averageScore!==(stat.samples?Math.round(stat.scoreTotal/stat.samples):0)||!Number.isInteger(stat.successes)||!Number.isInteger(stat.failures)||stat.successes<0||stat.failures<0||stat.successes+stat.failures!==stat.samples){errors.push('strategy_stats_invalid:'+agent+':'+strategy.id);break;}}
+  const trial=profile.trial;
+  if(!Number.isInteger(trial.championSamples)||trial.championSamples<0||trial.championSamples>10||!Number.isInteger(trial.challengerSamples)||trial.challengerSamples<0||trial.challengerSamples>10||!Number.isInteger(trial.championScoreTotal)||trial.championScoreTotal<0||trial.championScoreTotal>trial.championSamples*100||!Number.isInteger(trial.challengerScoreTotal)||trial.challengerScoreTotal<0||trial.challengerScoreTotal>trial.challengerSamples*100)errors.push('trial_invalid:'+agent);
+  if(profile.challengerId===null&&(trial.championSamples||trial.challengerSamples||trial.championScoreTotal||trial.challengerScoreTotal))errors.push('orphan_trial:'+agent);
+ }
+ if(Object.keys(evolution.agents).some(agent=>!agents.includes(agent)))errors.push('unknown_agent_profile');
+ if(!evolution.history.every(item=>item&&agents.includes(item.agent)&&coreSiasEvolutionCatalog(item.agent).some(strategy=>strategy.id===item.strategyId)&&['champion','challenger'].includes(item.arm)&&['sampled','proposed','promoted','rejected'].includes(item.result)&&Number.isFinite(item.score)&&item.score>=0&&item.score<=100&&Number.isFinite(item.comparisonScore)&&item.comparisonScore>=0&&item.comparisonScore<=100&&typeof item.runId==='string'&&Number.isFinite(item.at)&&item.at>0))errors.push('history_invalid');
+ (Array.isArray(state.missionRuns)?state.missionRuns:[]).forEach(run=>{
+  if(!run){errors.push('null_mission_run');return;}
+  if(!Array.isArray(run.evolutionAssignments)){if(run.evolutionAssignments!=null)errors.push('assignments_type_invalid:'+run.id);return;}
+  if(run.evolutionAssignments.length>4||!Number.isFinite(Number(run.evolutionRecordedAt)||0)){errors.push('assignments_header_invalid:'+run.id);return;}
+  const taskById=new Map((Array.isArray(run.delegation)?run.delegation:[]).map(task=>[task.id,task])),seen=new Set();
+  run.evolutionAssignments.forEach(item=>{
+   if(!item||!agents.includes(item.agent)||seen.has(item.agent)||!coreSiasEvolutionCatalog(item.agent).some(strategy=>strategy.id===item.strategyId)||!['champion','challenger'].includes(item.arm)||!Number.isInteger(item.championVersion)||item.championVersion<1||!Array.isArray(item.taskIds)||!item.taskIds.length||item.taskIds.length>8||new Set(item.taskIds).size!==item.taskIds.length||!item.taskIds.every(id=>taskById.get(id)?.agent===item.agent)||!Number.isFinite(item.at)){errors.push('assignment_invalid:'+run.id+':'+(item&&item.agent||'unknown'));return;}
+   seen.add(item.agent);
+  });
+ });
+ return [...new Set(errors)];
+}
+function coreSiasEvolutionInvariant(state){return coreSiasEvolutionDiagnostics(state).length===0;}
+
  const evolution=state&&state.sias&&state.sias.evolution;
  if(!evolution||evolution.version!==6||typeof evolution.enabled!=='boolean'||evolution.minSamples!==5||evolution.minImprovement!==10||evolution.maxCandidateSamples!==10||!evolution.agents||!Array.isArray(evolution.history)||evolution.history.length>40)return false;
  const agents=['builder','tester','guardian','release'];
@@ -1237,6 +1268,13 @@ function coreSiasEvolutionPropose(state,agent,now=Date.now()){
  const profile=evolution.agents[agent];
  if(profile.challengerId)return {ok:true,reason:'challenger_already_active',agent,strategyId:profile.challengerId};
  const championStats=profile.strategyStats[profile.championId];
+ const observed=state.sias.agentMetrics&&state.sias.agentMetrics[agent]||{};
+ if(championStats&&!profile.challengerId&&!profile.trial.championSamples&&!profile.trial.challengerSamples&&Number(observed.samples)>championStats.samples){
+  const samples=Math.max(0,Math.min(10000,Math.floor(Number(observed.samples)||0)));
+  const averageScore=Math.max(0,Math.min(100,Number(observed.averageScore)||0));
+  const successes=Math.max(0,Math.min(samples,Math.floor(Number(observed.successes)||0)));
+  Object.assign(championStats,{samples,scoreTotal:Math.round(samples*averageScore),averageScore,successes,failures:samples-successes});
+ }
  if(!championStats||championStats.samples<evolution.minSamples){profile.lastDecision='insufficient_evidence';return {...blocked,reason:'insufficient_evidence'};}
  const candidates=coreSiasEvolutionCatalog(agent).filter(item=>item.id!==profile.championId);
  if(!candidates.length)return {...blocked,reason:'no_candidate_strategy'};

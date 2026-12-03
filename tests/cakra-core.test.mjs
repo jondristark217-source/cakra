@@ -125,6 +125,7 @@ function loadCore() {
     'coreNormalizeSiasEvolution',
     'coreNormalizeSiasEvolutionAssignments',
     'coreSiasEvolutionInvariant',
+    'coreSiasEvolutionDiagnostics',
     'coreSiasEvolutionPropose',
     'coreSiasEvolutionAssignments',
     'coreSiasEvolutionRecord',
@@ -691,8 +692,11 @@ test('SIAS v2 records only terminal dependency handoffs and counts distinct proj
   };
 
   const first = completeRun('project-alpha', 'completed', 1000);
+  assert.equal(core.coreSiasSafetyInvariant(state), true, JSON.stringify(core.coreSiasEvolutionDiagnostics(state)));
   completeRun('project-beta', 'failed', 2000);
+  assert.equal(core.coreSiasSafetyInvariant(state), true, JSON.stringify(core.coreSiasEvolutionDiagnostics(state)));
   completeRun('project-alpha', 'completed', 3000);
+  assert.equal(core.coreSiasSafetyInvariant(state), true, JSON.stringify(core.coreSiasEvolutionDiagnostics(state)));
 
   const metric = state.sias.collaborationMetrics['builder>tester'];
   assert.equal(metric.samples, 3);
@@ -1436,6 +1440,7 @@ test('SIAS v6 injects only allowlisted operational strategy guidance and renders
   } } });
   const run = core.coreCreateMissionRun(state, 'Prompt strategy check', 'project-v6-prompt', 11000);
   core.coreSetDelegationPlan(state, run.id, [{ id: 'review-core', agent: 'tester', task: 'Review safe behavior.', dependsOn: [] }], 11001);
+  assert.deepEqual(JSON.parse(JSON.stringify(core.coreSiasEvolutionDiagnostics(state))), []);
   const context = core.coreSiasEvolutionStrategyContext(state, 'tester', run.id);
   assert.match(context, /CHALLENGER UJI/);
   assert.match(context, /Regression-first testing|regression/i);
