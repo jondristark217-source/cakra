@@ -1661,6 +1661,18 @@ test('SIAS v8 rejects malformed, duplicate, wrong-task, and non-terminal assessm
     '<<<SIAS8_ASSESSMENT>>>' + JSON.stringify({ stance: 'supports_outcome', summary: 'duplicate', confidence: 90, evidenceTaskIds: [good.id], concerns: [] }) + '<<<END_SIAS8_ASSESSMENT>>>',
     'completed', 15000), null);
   assert.equal(run.deliberation.candidates.length, 1);
+
+  const staleFixture = makeSiasV8Fixture(core, 'project-v8-stale-evidence');
+  const staleBuilder = staleFixture.run.delegation.find(item => item.agent === 'builder');
+  const staleTester = staleFixture.run.delegation.find(item => item.agent === 'tester');
+  staleBuilder.status = 'completed';
+  staleBuilder.finishedAt = 0;
+  staleTester.status = 'completed';
+  staleTester.finishedAt = 15002;
+  assert.equal(core.coreSiasDeliberationAssessment
+    ? core.coreSiasDeliberationAssessment({ taskId: staleTester.id, stance: 'supports_outcome', summary: 'Stale evidence', evidenceTaskIds: [staleBuilder.id], concerns: [] }, staleFixture.run.delegation)
+    : core.coreNormalizeSiasDeliberationAssessment({ taskId: staleTester.id, stance: 'supports_outcome', summary: 'Stale evidence', evidenceTaskIds: [staleBuilder.id], concerns: [] }, staleFixture.run.delegation),
+    null, 'a terminal-looking task without a trusted completion timestamp is not evidence');
 });
 
 test('SIAS v8 calculates equal-weight consensus independently of confidence', () => {

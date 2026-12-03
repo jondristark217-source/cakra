@@ -1512,7 +1512,7 @@ function coreNormalizeSiasDeliberationAssessment(raw,delegation=[]){
  if(!summary||!coreSafeMemoryText(summary)||!Array.isArray(raw.evidenceTaskIds)||raw.evidenceTaskIds.length<1||raw.evidenceTaskIds.length>8)return null;
  const byId=new Map(delegation.filter(item=>item&&typeof item.id==='string').map(item=>[item.id,item]));
  const evidenceTaskIds=[...new Set(raw.evidenceTaskIds)];
- if(evidenceTaskIds.length!==raw.evidenceTaskIds.length||evidenceTaskIds.some(id=>typeof id!=='string'||!byId.has(id)||!['completed','failed'].includes(byId.get(id).status)))return null;
+ if(evidenceTaskIds.length!==raw.evidenceTaskIds.length||evidenceTaskIds.some(id=>typeof id!=='string'||!byId.has(id)||!['completed','failed'].includes(byId.get(id).status)||!Number.isFinite(Number(byId.get(id).finishedAt))||Number(byId.get(id).finishedAt)<=0))return null;
  const confidence=Number.isFinite(Number(raw.confidence))?Math.max(0,Math.min(100,Math.floor(Number(raw.confidence)))):0;
  const concernCodes=['safety','quality','scope','dependency','evidence_gap','delivery'],severities=['low','medium','high'],concernsRaw=Array.isArray(raw.concerns)?raw.concerns:[],concerns=[];
  if(concernsRaw.length>6)return null;
