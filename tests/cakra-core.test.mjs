@@ -500,7 +500,7 @@ test('SIAS optimizer cannot add agents, change task instructions, bypass depende
   const result = core.coreOptimizeDelegationPlan(state, plan, 4000);
   assert.equal(state.sias.mode, 'bounded');
   assert.equal(core.coreSiasSafetyInvariant(state), true);
-  assert.deepEqual(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]),
+  assert.deepEqual(JSON.parse(JSON.stringify(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]))),
     plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
   assert.equal(result.plan[0].agent, 'builder');
   assert.equal(result.plan[result.plan.length - 1].agent, 'release');
@@ -666,7 +666,7 @@ test('SIAS v2 records only terminal dependency handoffs and counts distinct proj
   assert.equal(metric.failures, 1);
   assert.equal(metric.projectKeys.length, 2);
   assert.equal(state.sias.collaborationMetrics['builder>guardian'], undefined);
-  assert.deepEqual(state.sias.learningHistory[0].handoffs, { 'builder>tester': 'success' });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.sias.learningHistory[0].handoffs)), { 'builder>tester': 'success' });
   assert.deepEqual(JSON.parse(JSON.stringify(state.sias.learningHistory[1].handoffs)), { 'builder>tester': 'failure' });
   assert.equal(core.coreRecordMissionOutcome(state, first.id, 4000), null);
   assert.equal(state.sias.evidenceCount, 3);
@@ -713,11 +713,11 @@ test('SIAS v2 uses verified handoff patterns only to rank independent tasks', ()
   const result = core.coreOptimizeDelegationPlan(state, plan, 6000);
   assert.equal(result.adaptive, true);
   assert.equal(result.reason, 'cross_agent_coordination_ranked_independent_tasks');
-  assert.deepEqual(result.plan.map(task => task.id), [
+  assert.deepEqual(JSON.parse(JSON.stringify(result.plan.map(task => task.id))), [
     'implement-core', 'review-security', 'review-acceptance', 'review-release',
   ]);
   assert.equal(core.coreValidateDelegationPlan(result.plan).length, 4);
-  assert.deepEqual(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]),
+  assert.deepEqual(JSON.parse(JSON.stringify(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]))),
     plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
   assert.match(core.coreSiasCollaborationLessons(state)[0], /builder.*guardian/);
 });
