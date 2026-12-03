@@ -92,7 +92,7 @@ test('the 3D animation loop pauses decorative motion for reduced-motion users', 
 
 
 test('light campus lighting preserves visible grayscale detail instead of washing buildings out', () => {
-  const match = html.match(/function officeThemePalette\\(theme\\)\\{[\\s\\S]*?\\n\\s*\\}/);
+  const match = html.match(/function officeThemePalette\(theme\)\{[\s\S]*?\n\s*\}/);
   assert.ok(match, 'officeThemePalette must exist');
   const context = {};
   vm.runInNewContext(match[0] + ';globalThis.palette = officeThemePalette;', context);

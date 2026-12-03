@@ -78,7 +78,7 @@ test('provides an interactive campus mini-map and camera toolbar', () => {
 
 
 test('studio focus frames the whole building instead of clipping it against the viewport', () => {
-  const match = html.match(/function officeFocus\\(which='office'\\)\\{[\\s\\S]*?\\n\\s*\\}/);
+  const match = html.match(/function officeFocus\(which='office'\)\{[\s\S]*?\n\s*\}/);
   assert.ok(match, 'officeFocus must exist');
   const context = {
     office: { quality: { mobile: false }, target: { set(x, y, z) { this.value = [x, y, z]; } } },
@@ -93,7 +93,7 @@ test('studio focus frames the whole building instead of clipping it against the 
 });
 
 test('mobile studio focus also keeps the building inside the camera frame', () => {
-  const match = html.match(/function officeFocus\\(which='office'\\)\\{[\\s\\S]*?\\n\\s*\\}/);
+  const match = html.match(/function officeFocus\(which='office'\)\{[\s\S]*?\n\s*\}/);
   assert.ok(match, 'officeFocus must exist');
   const context = {
     office: { quality: { mobile: true }, target: { set(x, y, z) { this.value = [x, y, z]; } } },
