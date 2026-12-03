@@ -146,7 +146,7 @@ test('project IDs inherited from Object.prototype cannot become the active proje
     projects: {
       'safe-project': {
         name: 'Safe',
-        files: { 'index.html': '<!doctype html>' },
+        files: { 'index.html': '<!doctype html>', '../escape.js': 'bad', 'folder/file.js': 'bad', 'invalid.txt': 7 },
         chat: [null, 'invalid'],
         versions: [null, 'invalid'],
         meta: [],
