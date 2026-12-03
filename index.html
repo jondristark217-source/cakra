@@ -969,7 +969,7 @@ function coreDefaultDelegationPlan(){
  ]);
 }
 function extractDelegationPlan(text){
- const match=String(text||'').match(/<<<DELEGATION>>>\\s*([\\s\\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
+ const match=String(text||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
  if(!match)return null;
  const raw=match[1].trim();
  try{return coreValidateDelegationPlan(JSON.parse(raw))}catch(error){return null}
