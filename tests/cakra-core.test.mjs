@@ -80,6 +80,10 @@ function loadCore() {
     'coreResolveApproval',
     'coreConsumeApproval',
     'coreAuthorizeTool',
+    'coreCreateMissionRun',
+    'coreUpdateMissionStage',
+    'coreFinishMissionRun',
+    'coreInterruptActiveMission',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -203,4 +207,76 @@ test('Cakra Core is wired into orchestration, every agent prompt, and the workbe
 test('mission and single-agent failures leave the Core in a terminal state', () => {
   assert.ok(html.includes("coreSetMissionStatus(aborted?'stopped':'failed',text);"));
   assert.ok(html.includes("coreSetMissionStatus(aborted?'stopped':'failed',userMission);"));
+});
+
+
+test('mission journal creates a bounded, ordered execution record with a durable active pointer', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Build a reliable offline-first workspace', 'project-42', 1000);
+
+  assert.ok(run.id.startsWith('mission-'));
+  assert.equal(run.mission, 'Build a reliable offline-first workspace');
+  assert.equal(run.projectId, 'project-42');
+  assert.equal(run.status, 'running');
+  assert.equal(run.currentStage, 'architect');
+  assert.equal(state.activeRunId, run.id);
+  assert.deepEqual(run.stages.map(stage => stage.id), [
+    'architect', 'builder', 'tester', 'guardian', 'release', 'report'
+  ]);
+  assert.ok(run.stages.every(stage => stage.status === 'pending' && stage.attempts === 0));
+});
+
+test('mission journal checkpoints attempts and sanitized stage outcomes', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Improve Cakra', 'project-1', 2000);
+
+  const started = core.coreUpdateMissionStage(state, run.id, 'architect', 'running', 'Planning', 2100);
+  assert.equal(started.attempts, 1);
+  assert.equal(started.status, 'running');
+
+  const completed = core.coreUpdateMissionStage(
+    state, run.id, 'architect', 'completed',
+    'Plan ready; key sk-abcdefghijklmnopqrstuvwxyz012345 must never be stored', 2200
+  );
+  assert.equal(completed.status, 'completed');
+  assert.equal(completed.finishedAt, 2200);
+  assert.doesNotMatch(completed.detail, /sk-abcdefghijklmnopqrstuvwxyz/);
+
+  core.coreUpdateMissionStage(state, run.id, 'tester', 'running', 'First test pass', 2300);
+  core.coreUpdateMissionStage(state, run.id, 'tester', 'running', 'Retry after repair', 2400);
+  assert.equal(run.stages.find(stage => stage.id === 'tester').attempts, 2);
+  assert.equal(core.coreUpdateMissionStage(state, run.id, 'unknown', 'running', '', 2500), null);
+});
+
+test('mission completion releases the active pointer and records terminal status exactly once', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Ship a safe update', 'project-2', 3000);
+
+  const finished = core.coreFinishMissionRun(state, run.id, 'attention', 'One high-risk finding remains', 4000);
+  assert.equal(finished.status, 'attention');
+  assert.equal(finished.finishedAt, 4000);
+  assert.equal(state.activeRunId, null);
+  assert.equal(state.status, 'attention');
+  assert.equal(state.activeMission, '');
+  assert.equal(core.coreFinishMissionRun(state, run.id, 'completed', 'late overwrite', 5000), null);
+  assert.equal(run.summary, 'One high-risk finding remains');
+});
+
+test('an active mission is marked interrupted after reload and is never resumed implicitly', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Long running task', 'project-3', 5000);
+  core.coreUpdateMissionStage(state, run.id, 'builder', 'running', 'Building files', 5100);
+
+  const interrupted = core.coreInterruptActiveMission(state, 'The page was reloaded', 5200);
+  assert.equal(interrupted.id, run.id);
+  assert.equal(interrupted.status, 'interrupted');
+  assert.equal(interrupted.finishedAt, 5200);
+  assert.equal(state.activeRunId, null);
+  assert.equal(state.status, 'attention');
+  assert.equal(state.missionRuns[0].currentStage, 'builder');
+  assert.equal(core.coreInterruptActiveMission(state, 'again', 5300), null);
 });
