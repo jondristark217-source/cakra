@@ -762,7 +762,7 @@ html,body{background:var(--bg);color:var(--text)}
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
         <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
-        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div><h4 class="core-panel-title">Prediksi misi</h4><div class="core-memory-list" id="coreSiasForecastList"></div><h4 class="core-panel-title">Orkestrasi misi · SIAS v5</h4><div class="core-memory-list" id="coreSiasOrchestrationList"></div><h4 class="core-panel-title">Evolusi agen · SIAS v6</h4><div class="core-memory-list" id="coreSiasEvolutionList"></div><h4 class="core-panel-title">Kecerdasan kolektif · SIAS v7</h4><div class="core-memory-list" id="coreSiasCollectiveList"></div><h4 class="core-panel-title">Deliberasi kolektif · SIAS v8</h4><div class="core-memory-list" id="coreSiasDeliberationList"></div><h4 class="core-panel-title">Intelijen runtime adaptif</h4><div class="core-memory-list" id="coreSiasRuntimeList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><h4 class="core-panel-title">Autonomous Quality Intelligence · v0.0.0.2</h4><div class="core-memory-list" id="coreSiasQualityList"></div><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div><h4 class="core-panel-title">Prediksi misi</h4><div class="core-memory-list" id="coreSiasForecastList"></div><h4 class="core-panel-title">Orkestrasi misi · SIAS v5</h4><div class="core-memory-list" id="coreSiasOrchestrationList"></div><h4 class="core-panel-title">Evolusi agen · SIAS v6</h4><div class="core-memory-list" id="coreSiasEvolutionList"></div><h4 class="core-panel-title">Kecerdasan kolektif · SIAS v7</h4><div class="core-memory-list" id="coreSiasCollectiveList"></div><h4 class="core-panel-title">Deliberasi kolektif · SIAS v8</h4><div class="core-memory-list" id="coreSiasDeliberationList"></div><h4 class="core-panel-title">Intelijen runtime adaptif</h4><div class="core-memory-list" id="coreSiasRuntimeList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
@@ -1104,6 +1104,80 @@ function coreSiasMissionForecast(state,rawPlan,now=Date.now()){
  if(coveredDurations===roles.length){const waves=coreDelegationWaves(plan,2);if(waves)estimatedDurationMs=waves.reduce((total,wave)=>total+Math.max(0,...wave.map(id=>durationsByAgent[byId.get(id).agent]||0)),0);}
  return coreNormalizeSiasForecast({available:true,status:'ready',at:Number(now)||Date.now(),riskScore,riskBand:coreSiasRiskBand(riskScore),coverage,confidence,taskRisks,handoffRisks,recommendations,estimatedDurationMs,durationCoverage,durationSamplesByAgent});
 }
+
+function coreSiasQualitySnapshot(state){
+ const sias=state&&state.sias;
+ const emptyTrend={direction:'insufficient_evidence',previousSuccessRate:null,recentSuccessRate:null,delta:null};
+ const empty={sampleCount:0,completedCount:0,attentionCount:0,failedCount:0,missionSuccessRate:null,averageAgentScore:null,agentEvidenceCount:0,atRiskAgents:[],trend:emptyTrend};
+ if(!sias||sias.mode!=='bounded'||sias.safetyLocked!==true)return {...empty,status:'guarded',reason:'bounded_safety_unavailable'};
+ if(sias.enabled===false)return {...empty,status:'disabled',reason:'sias_disabled'};
+ const history=(Array.isArray(sias.learningHistory)?sias.learningHistory:[])
+  .filter(item=>item&&['completed','attention','failed'].includes(item.status)).slice(-40);
+ const sampleCount=history.length;
+ const completedCount=history.filter(item=>item.status==='completed').length;
+ const attentionCount=history.filter(item=>item.status==='attention').length;
+ const failedCount=history.filter(item=>item.status==='failed').length;
+ const issueCount=attentionCount+failedCount;
+ const missionSuccessRate=sampleCount?Math.round(completedCount/sampleCount*100):null;
+ const successRate=items=>items.length?Math.round(items.filter(item=>item.status==='completed').length/items.length*100):null;
+ let trend={...emptyTrend};
+ const previous=history.slice(-10,-5),recent=history.slice(-5);
+ if(previous.length===5&&recent.length===5){
+  const previousSuccessRate=successRate(previous),recentSuccessRate=successRate(recent),delta=recentSuccessRate-previousSuccessRate;
+  trend={direction:delta<=-15?'declining':delta>=15?'improving':'stable',previousSuccessRate,recentSuccessRate,delta};
+ }
+ const roles=['architect','builder','tester','guardian','release','report'];
+ const agents=[];
+ let weightedScore=0,agentEvidenceCount=0;
+ roles.forEach(agent=>{
+  const metric=sias.agentMetrics&&sias.agentMetrics[agent]||{};
+  const samples=Math.max(0,Math.min(10000,Math.floor(Number(metric.samples)||0)));
+  const averageScore=Math.max(0,Math.min(100,Number(metric.averageScore)||0));
+  const successes=Math.max(0,Math.min(samples,Math.floor(Number(metric.successes)||0)));
+  const failures=Math.max(0,Math.min(samples-successes,Math.floor(Number(metric.failures)||0)));
+  const observed=successes+failures;
+  const reliabilityRate=observed?Math.round(successes/observed*100):null;
+  const item={agent,samples,averageScore,reliabilityRate};
+  agents.push(item);
+  if(samples>0){weightedScore+=averageScore*samples;agentEvidenceCount+=samples;}
+ });
+ const atRiskAgents=agents.filter(item=>item.samples>=3&&(item.averageScore<70||(item.reliabilityRate!==null&&item.reliabilityRate<65)))
+  .sort((a,b)=>a.averageScore-b.averageScore||(a.reliabilityRate??100)-(b.reliabilityRate??100)||a.agent.localeCompare(b.agent));
+ const averageAgentScore=agentEvidenceCount?Math.round(weightedScore/agentEvidenceCount):null;
+ let status='monitoring',reason='collecting_quality_evidence';
+ if(sampleCount<3){status='insufficient_evidence';reason='mission_sample_below_minimum';}
+ else if(sampleCount>=5&&(missionSuccessRate<60||issueCount/sampleCount>=0.4)){status='critical';reason='mission_failure_rate_high';}
+ else if(sampleCount>=4&&(missionSuccessRate<80||trend.direction==='declining'||atRiskAgents.length>0)){status='attention';reason='quality_signal_requires_review';}
+ else if(sampleCount>=5&&missionSuccessRate>=80&&(averageAgentScore===null||averageAgentScore>=75)&&trend.direction!=='declining'){status='healthy';reason='quality_signals_within_guardrails';}
+ return {status,reason,sampleCount,completedCount,attentionCount,failedCount,issueCount,missionSuccessRate,averageAgentScore,agentEvidenceCount,agents,atRiskAgents,trend};
+}
+
+function coreSiasQualityRecommendations(snapshot){
+ if(!snapshot||snapshot.status==='guarded')return [{code:'quality_paused',priority:'high',title:'Analisis kualitas dijeda',detail:'Mode bounded atau safety lock tidak tersedia. Pulihkan kontrol keselamatan sebelum melanjutkan analisis.'}];
+ if(snapshot.status==='disabled')return [{code:'quality_disabled',priority:'low',title:'Quality Intelligence nonaktif',detail:'SIAS dinonaktifkan. Tidak ada analisis atau perubahan otomatis yang dijalankan.'}];
+ if(snapshot.status==='insufficient_evidence')return [{code:'collect_quality_evidence',priority:'low',title:'Kumpulkan bukti misi',detail:'Belum ada tiga hasil misi terminal. Jalankan misi dengan acceptance criteria yang eksplisit sebelum menilai kualitas agen.'}];
+ const recommendations=[];
+ if(snapshot.status==='critical')recommendations.push({code:'mission_failure_review',priority:'high',title:'Tinjau misi yang gagal',detail:'Periksa misi gagal dan perlu perhatian, identifikasi acceptance criteria yang terlewat, lalu tambahkan regression test sebelum mengulang.'});
+ if(snapshot.trend&&snapshot.trend.direction==='declining')recommendations.push({code:'regression_review',priority:'high',title:'Investigasi penurunan kualitas',detail:'Success rate lima misi terakhir turun setidaknya 15 poin dibanding lima misi sebelumnya. Periksa perubahan terbaru dan jalankan regression suite.'});
+ if(snapshot.status==='attention'&&!recommendations.length)recommendations.push({code:'mission_quality_review',priority:'medium',title:'Review hasil misi',detail:'Ada sinyal kualitas yang perlu ditinjau. Bandingkan bukti, checkpoint, dan acceptance criteria sebelum memperluas scope.'});
+ const guidance={
+  architect:{code:'architect_review',title:'Perjelas rencana arsitektur',detail:'Periksa ulang scope, dependency, dan acceptance criteria agar tugas yang didelegasikan dapat diverifikasi.'},
+  builder:{code:'builder_review',title:'Perkecil batch implementasi',detail:'Gunakan checkpoint implementasi yang lebih kecil dan reversible; verifikasi perubahan sebelum melanjutkan.'},
+  tester:{code:'tester_review',title:'Perkuat pengujian regresi',detail:'Pastikan acceptance assertion benar-benar memeriksa perilaku, bukan hanya smoke test atau keberadaan halaman.'},
+  guardian:{code:'guardian_review',title:'Tinjau ulang batas keselamatan',detail:'Audit temuan keselamatan secara manual. Pertahankan permission, approval, dan safety policy yang sudah berlaku.'},
+  release:{code:'release_review',title:'Perketat pemeriksaan rilis',detail:'Verifikasi CI dan bukti deployment; tindakan berdampak tinggi tetap membutuhkan approval manusia.'},
+  report:{code:'report_review',title:'Tingkatkan ketertelusuran laporan',detail:'Pastikan kesimpulan laporan merujuk hasil misi dan bukti yang benar-benar tersedia.'}
+ };
+ (Array.isArray(snapshot.atRiskAgents)?snapshot.atRiskAgents:[]).forEach(item=>{
+  const advice=guidance[item.agent];if(advice)recommendations.push({...advice,priority:item.agent==='guardian'||item.agent==='release'?'high':'medium'});
+ });
+ if(!recommendations.length){
+  if(snapshot.status==='healthy')recommendations.push({code:'maintain_quality_baseline',priority:'low',title:'Pertahankan baseline kualitas',detail:'Sinyal kualitas saat ini berada dalam batas pemantauan. Lanjutkan pengukuran tanpa mengubah guardrail.'});
+  else recommendations.push({code:'collect_quality_evidence',priority:'low',title:'Lanjutkan pengumpulan bukti',detail:'Pantau hasil terminal berikutnya sebelum mengambil keputusan perbaikan yang lebih jauh.'});
+ }
+ return recommendations.slice(0,3);
+}
+
 function coreSiasForecastCalibration(state){
  const history=state&&state.sias&&Array.isArray(state.sias.forecastHistory)?state.sias.forecastHistory:[];const errors=history.filter(item=>item&&Number.isFinite(item.riskScore)&&Number.isFinite(item.actualRiskScore)).map(item=>Math.abs(item.riskScore-item.actualRiskScore));
  return {samples:errors.length,meanAbsoluteError:errors.length?Math.round(errors.reduce((sum,value)=>sum+value,0)/errors.length*100)/100:null};
@@ -2114,6 +2188,36 @@ function renderCoreOverview(){
  if(pendingCount)pendingCount.textContent=String(S.core.approvals.filter(item=>item.status==='pending').length);
  if(eventCount)eventCount.textContent=String(S.core.events.length);const missionCount=root.querySelector('#coreMissionCount');if(missionCount)missionCount.textContent=String((S.core.missionRuns||[]).length);
  const siasCount=root.querySelector('#coreSiasEvidenceCount');if(siasCount)siasCount.textContent=String(S.core.sias?.evidenceCount||0);
+
+ const qualityList=root.querySelector('#coreSiasQualityList');
+ if(qualityList){
+  qualityList.replaceChildren();
+  const snapshot=coreSiasQualitySnapshot(S.core),recommendations=coreSiasQualityRecommendations(snapshot);
+  const statusLabels={guarded:'DIJEDA · SAFETY GUARD',disabled:'NONAKTIF',insufficient_evidence:'BUKTI BELUM CUKUP',critical:'KRITIS',attention:'PERLU PERHATIAN',healthy:'SEHAT',monitoring:'DIPANTAU'};
+  const title=document.createElement('small');
+  title.textContent=(statusLabels[snapshot.status]||snapshot.status.toUpperCase())+' · '+snapshot.sampleCount+' misi terminal';
+  qualityList.append(title);
+  const summary=document.createElement('p');summary.className='core-empty';
+  summary.textContent=snapshot.sampleCount?snapshot.completedCount+'/'+snapshot.sampleCount+' misi selesai · '+snapshot.missionSuccessRate+'% success rate · '+(snapshot.averageAgentScore===null?'belum ada skor agen':'rata-rata kualitas agen '+snapshot.averageAgentScore+'/100'):'Analisis menunggu minimal tiga hasil misi terminal yang terverifikasi.';
+  qualityList.append(summary);
+  if(snapshot.trend&&snapshot.trend.direction!=='insufficient_evidence'){
+   const trend=document.createElement('small');
+   trend.textContent='Tren 5 misi: '+snapshot.trend.previousSuccessRate+'% → '+snapshot.trend.recentSuccessRate+'% ('+(snapshot.trend.delta>0?'+':'')+snapshot.trend.delta+' poin).';
+   qualityList.append(trend);
+  }
+  if(snapshot.atRiskAgents&&snapshot.atRiskAgents.length){
+   const risk=document.createElement('small');
+   risk.textContent='Perlu review: '+snapshot.atRiskAgents.map(item=>item.agent+' ('+item.averageScore+'/100)').join(' · ');
+   qualityList.append(risk);
+  }
+  recommendations.forEach(item=>{
+   const row=document.createElement('article');row.className='core-memory-item';
+   const meta=document.createElement('small');meta.textContent=item.priority.toUpperCase()+' · '+item.title;
+   const body=document.createElement('p');body.textContent=item.detail;
+   row.append(meta,body);qualityList.append(row);
+  });
+ }
+
  const siasList=root.querySelector('#coreSiasAgentList');if(siasList){siasList.replaceChildren();const labels={architect:'Bima · Arsitek',builder:'Laras · Pembangun',tester:'Raka · Penguji',guardian:'Danu · Penjaga',release:'Sekar · Perilis',report:'Nadi · Laporan'};Object.keys(labels).forEach(agent=>{const metric=S.core.sias?.agentMetrics?.[agent]||{samples:0,averageScore:0};const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=labels[agent]+' · '+metric.samples+' bukti';const body=document.createElement('p');body.textContent=metric.samples?('Quality score '+metric.averageScore+'/100 · '+metric.successes+' berhasil · '+metric.failures+' perlu perbaikan'):'Belum ada bukti performa terverifikasi.';row.append(meta,body);siasList.append(row)})}
  const collaborationList=root.querySelector('#coreSiasCollaborationList');if(collaborationList){collaborationList.replaceChildren();const pairs=Object.entries(S.core.sias?.collaborationMetrics||{}).sort((a,b)=>Number(b[1].samples)-Number(a[1].samples)||a[0].localeCompare(b[0]));if(!pairs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada bukti hand-off antaragen. Pola baru dibagikan setelah minimal 3 hand-off dari 2 proyek.';collaborationList.append(empty)}else{pairs.forEach(([key,metric])=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=key.replace('>',' → ')+' · '+metric.samples+' hand-off · '+metric.projectKeys.length+' proyek';const body=document.createElement('p');const qualified=metric.samples>=3&&metric.projectKeys.length>=2;body.textContent=qualified?metric.averageScore+'% selesai bersama · pola boleh dipakai untuk ranking independen.':'Belum memenuhi ambang 3 hand-off dan 2 proyek; belum dibagikan atau digunakan.';row.append(meta,body);collaborationList.append(row)})}}
  const orchestrationList=root.querySelector('#coreSiasOrchestrationList');if(orchestrationList){orchestrationList.replaceChildren();const latest=(S.core.missionRuns||[]).slice().reverse().find(run=>run&&run.orchestration);const summary=latest?coreSiasOrchestrationSummary(S.core,latest.id):null;const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=summary?'Status '+summary.status.toUpperCase()+' · '+summary.completedCount+' selesai · '+summary.failedCount+' gagal · '+summary.skippedCount+' dilewati · '+summary.runningCount+' berjalan · '+summary.waveCount+' wave':'Orkestrator aktif setelah task graph tervalidasi.';const body=document.createElement('p');body.textContent=summary?'Batas paralel '+summary.maxParallel+'; Builder berjalan eksklusif. '+(summary.blockedTaskIds.length?'Dependensi terblokir: '+summary.blockedTaskIds.join(', '):'Tidak ada dependensi terblokir.')+' Keputusan terakhir: '+(summary.lastDecision||'belum ada'):'Penjadwalan dinamis mengikuti hasil aktual dan dependency; tanpa retry atau pergantian agent otomatis.';row.append(meta,body);orchestrationList.append(row)}
