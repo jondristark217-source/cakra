@@ -156,3 +156,44 @@ test('records decisions and refuses to resolve an approval more than once', () =
   assert.equal(core.resolveApproval(approval.id, 'rejected').status, 'rejected');
   assert.throws(() => core.resolveApproval(approval.id, 'approved'), /already resolved|sudah diproses/i);
 });
+
+test('grants irreversible actions only once for the matching task, agent, and scope', () => {
+  const { core } = makeCore();
+  const task = core.beginTask({ goal: 'Publish a release', agents: ['release'] });
+  const request = core.authorize({
+    agent: 'release',
+    action: 'deploy',
+    scope: 'staging',
+    reason: 'Publish the validated build',
+  });
+
+  assert.equal(request.decision, 'approval_required');
+  core.resolveApproval(request.approvalId, 'approved');
+
+  const allowed = core.authorize({
+    agent: 'release',
+    action: 'deploy',
+    scope: 'staging',
+    taskId: task.id,
+  });
+  assert.equal(allowed.decision, 'allow');
+
+  const replay = core.authorize({
+    agent: 'release',
+    action: 'deploy',
+    scope: 'staging',
+    taskId: task.id,
+  });
+  assert.equal(replay.decision, 'approval_required');
+});
+
+test('wires the Core into autonomous missions, direct agent sessions, and tool permissions', () => {
+  assert.match(html, /coreTask=CakraCore\.beginTask\(\{goal:text,mode:'autonomous'/);
+  assert.match(html, /mode:'agent:'\+role/);
+  assert.match(html, /CakraCore\.contextFor\(personalKey\)/);
+  assert.match(html, /CakraCore\.contextFor\(meta\.agent\)/);
+  assert.match(html, /authorize\('project_write'/);
+  assert.match(html, /authorize\('test'/);
+  assert.match(html, /id="coreAuditBtn"/);
+  assert.match(html, /function showCakraCoreAudit\(/);
+});
