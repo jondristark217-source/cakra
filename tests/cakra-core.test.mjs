@@ -313,6 +313,24 @@ test('Mission Outcome Gate requires real acceptance assertions and clean runtime
   assert.equal(runtimeFailure.ok, false);
   assert.ok(runtimeFailure.reasons.includes('runtime_errors'));
 
+  const emptyText = core.coreMissionAcceptanceGate([
+    { expect: 'text', sel: '[data-testid=status]', has: '   ' }
+  ], { passed: 2, total: 2, errors: [], notes: [] });
+  assert.equal(emptyText.ok, false);
+  assert.ok(emptyText.reasons.includes('acceptance_criteria_missing'));
+
+  const zeroCount = core.coreMissionAcceptanceGate([
+    { expect: 'count', sel: '[data-testid=row]', min: 0 }
+  ], { passed: 2, total: 2, errors: [], notes: [] });
+  assert.equal(zeroCount.ok, false);
+  assert.ok(zeroCount.reasons.includes('acceptance_criteria_missing'));
+
+  const positiveCount = core.coreMissionAcceptanceGate([
+    { expect: 'count', sel: '[data-testid=row]', min: 2 }
+  ], { passed: 2, total: 2, errors: [], notes: [] });
+  assert.equal(positiveCount.ok, true);
+  assert.equal(positiveCount.assertionCount, 1);
+
   const unsafeSelector = core.coreMissionAcceptanceGate([
     { expect: 'exists', sel: 'body' }
   ], { passed: 2, total: 2, errors: [], notes: [] });
