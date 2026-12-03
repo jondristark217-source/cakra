@@ -1091,7 +1091,7 @@ test('SIAS v4 transitively skips every descendant of a failed dependency in one 
   assert.equal(decision.status, 'attention');
   assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), []);
   assert.deepEqual(
-    tasks.filter(task => task.status === 'skipped').map(task => task.id).sort(),
+    JSON.parse(JSON.stringify(tasks.filter(task => task.status === 'skipped').map(task => task.id))).sort(),
     ['final-report', 'release-check']
   );
   assert.equal(tasks.filter(task => task.status === 'pending').length, 0);
