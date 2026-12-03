@@ -67,3 +67,22 @@ test('Liquid Glass tiers have blur-safe fallbacks and motion remains accessible'
   assert.match(css, /@supports not\s*\(backdrop-filter:\s*blur\(1px\)\)/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
+
+test('GPU quality degrades and recovers from measured FPS with hysteresis', () => {
+  assert.match(html, /function officeAdaptQuality\\(fps\\)/);
+  assert.match(html, /lowFpsSamples/);
+  assert.match(html, /highFpsSamples/);
+  assert.match(html, /officeAdaptQuality\\(office\\.fps\\)/);
+  assert.match(html, /renderer\\.setPixelRatio\\(q\\.pixelRatio\\)/);
+  assert.match(html, /Math\\.min\\(Number\\(window\\.devicePixelRatio\\)/);
+});
+
+test('the 3D animation loop pauses decorative motion for reduced-motion users', () => {
+  const start = html.indexOf('function officeAnimate(){');
+  const end = html.indexOf('function officeVisibility(){', start);
+  assert.ok(start >= 0 && end > start, '3D animation loop must exist');
+  const animate = html.slice(start, end);
+  assert.match(animate, /prefers-reduced-motion:\\s*reduce/);
+  assert.match(animate, /if\\(!reduceMotion\\)/);
+  assert.match(animate, /office\\.renderer\\.render/);
+});
