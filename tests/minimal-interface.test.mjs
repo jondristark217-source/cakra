@@ -266,3 +266,20 @@ test('boot isolates project rendering and accessibility enhancements from app st
   assert.match(html, /runOptionalInitializer\('Editor',loadEditor/);
   assert.match(html, /runOptionalInitializer\('Preview',reloadPreview/);
 });
+
+
+test('project repair fills empty names and missing starter files in persisted projects', () => {
+  const match = html.match(/function ensureProjectSelection\(\)\{[^\n]*\}/);
+  assert.ok(match, 'ensureProjectSelection must exist');
+  const context = {
+    S: { projects: { p1: { name: '  ', files: {} } }, cur: 'p1' },
+    makeProject: () => ({ id: 'fallback', project: { name: 'Proyek 1', files: { 'index.html': 'starter' } } }),
+    starter: { 'index.html': 'starter' }
+  };
+  vm.runInNewContext(match[0] + ';globalThis.ensure = ensureProjectSelection;', context);
+  context.ensure();
+  assert.equal(context.S.projects.p1.name, 'Proyek 1');
+  assert.equal(context.S.projects.p1.files['index.html'], 'starter');
+  assert.ok(Array.isArray(context.S.projects.p1.versions));
+  assert.ok(context.S.projects.p1.meta && typeof context.S.projects.p1.meta === 'object');
+});
