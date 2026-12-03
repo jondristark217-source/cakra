@@ -1,6 +1,6 @@
 # SIAS v3 — Predictive Mission Intelligence
 
-**Status:** Implementation in progress
+**Status:** Implemented — awaiting PR review
 **Date:** 2026-12-03
 **Target:** Cakra Core, standalone HTML/JavaScript application
 
@@ -17,7 +17,7 @@ Extend bounded SIAS from historical agent/collaboration learning into a conserva
 - Historical delegated-task durations from terminal missions only.
 - Existing bounded mission journal (maximum 24 runs) and SIAS evidence thresholds.
 
-Free-form mission text, model-generated explanations, and unverified/pending outcomes are never prediction features.
+Free-form mission text, model-generated explanations, and unverified/pending outcomes are never prediction features. The mission journal is persisted client-side, so forecasts are directional operational signals rather than tamper-proof audit evidence.
 
 ### Outputs
 
@@ -47,12 +47,12 @@ Free-form mission text, model-generated explanations, and unverified/pending out
 
 - [x] Create feature branch from current `main`.
 - [x] Add red tests for risk forecast, abstention, critical-path ETA, outcome calibration, state sanitization, and dashboard wiring.
-- [ ] Implement bounded forecast model and import sanitizers.
-- [ ] Capture task start/finish timestamps and derive ETA from at least two terminal samples per role.
-- [ ] Attach forecast to validated mission plans before delegation execution.
-- [ ] Add text-safe predictive dashboard and calibration readout.
-- [ ] Run focused and full repository CI suites; fix all failures without weakening assertions.
-- [ ] Open a reviewable pull request; do not merge or deploy without explicit authorization.
+- [x] Implement bounded forecast model and import sanitizers.
+- [x] Capture task start/finish timestamps and derive ETA from at least two terminal samples per role.
+- [x] Attach forecast to validated mission plans before delegation execution.
+- [x] Add text-safe predictive dashboard and calibration readout.
+- [x] Run full repository CI suites; fix all failures without weakening assertions.
+- [x] Open a reviewable pull request; merge/deploy remains subject to explicit authorization.
 
 ## Acceptance criteria
 
