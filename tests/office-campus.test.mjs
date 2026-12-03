@@ -155,7 +155,7 @@ test('Three.js CDN loading has one bounded deadline and always reaches the visua
 
 
 test('shows an immediate 2D campus while the optional 3D renderer loads', () => {
-  assert.match(html, /function officeFallbackBuild\(reason='Mode visual alternatif aktif\\.',options=\{\}\)/);
+  assert.ok(html.includes("function officeFallbackBuild(reason='Mode visual alternatif aktif.',options={})"));
   assert.match(html, /const final=options\.final!==false/);
   assert.match(html, /office\.started=final;office\.loading=!final/);
   const start = html.indexOf('function officeInit(){');
