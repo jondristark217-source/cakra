@@ -140,4 +140,26 @@ test('project IDs inherited from Object.prototype cannot become the active proje
     });
     assert.equal(restored.cur, 'safe-project', inheritedId + ' must not resolve through Object.prototype');
   }
+
+  const damaged = context.normalize({
+    cur: 'safe-project',
+    projects: {
+      'safe-project': {
+        name: 'Safe',
+        files: { 'index.html': '<!doctype html>' },
+        chat: [null, 'invalid'],
+        versions: [null, 'invalid'],
+        meta: [],
+        spec: '',
+        tests: []
+      }
+    },
+    lessons: null,
+    skills: [null, { agent: 'bad', name: 7, description: null, content: {} }]
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.lessons)), [], 'invalid lesson history must be reset');
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.skills)), [], 'invalid skill records must be discarded');
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].chat)), [], 'invalid chat records must be discarded');
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].versions)), [], 'invalid snapshots must be discarded');
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].meta)), {}, 'metadata must be a plain record');
 });
