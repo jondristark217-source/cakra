@@ -919,6 +919,17 @@ function coreNormalizeState(raw){
   currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
   startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
   summary:safeJournalText(item.summary),
+  delegation:(()=>{
+   const savedPlan=item.delegation&&typeof item.delegation==='object'?item.delegation:null;
+   if(!savedPlan||!Array.isArray(savedPlan.tasks))return null;
+   const plan=coreNormalizeDelegationPlan({tasks:savedPlan.tasks});
+   if(!plan.ok)return null;
+   const tasks=plan.tasks.map(task=>{
+    const saved=savedPlan.tasks.find(entry=>entry&&entry.id===task.id)||{};
+    return {...task,status:['pending','running','completed','failed','skipped'].includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(3,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
+   });
+   return {createdAt:Number(savedPlan.createdAt)||0,maxParallel:2,tasks};
+  })(),
   stages:missionStageIds.map(stageId=>{
    const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
    return {id:stageId,status:stageStatuses.includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(10,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
@@ -933,7 +944,7 @@ function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
  if(state.activeRunId)coreInterruptActiveMission(state,'Misi digantikan oleh misi baru.',now);
  const at=Number(now)||Date.now();
  const stages=['architect','builder','tester','guardian','release','report'].map(id=>({id,status:'pending',attempts:0,startedAt:0,finishedAt:0,detail:''}));
- const run={id:'mission-'+at+'-'+Math.random().toString(36).slice(2,8),mission:label,projectId:coreCleanText(projectId,80),status:'running',currentStage:'architect',startedAt:at,updatedAt:at,finishedAt:0,summary:'',stages};
+ const run={id:'mission-'+at+'-'+Math.random().toString(36).slice(2,8),mission:label,projectId:coreCleanText(projectId,80),status:'running',currentStage:'architect',startedAt:at,updatedAt:at,finishedAt:0,summary:'',stages,delegation:null};
  state.missionRuns=Array.isArray(state.missionRuns)?state.missionRuns:[];
  state.missionRuns.push(run);state.missionRuns=state.missionRuns.slice(-24);state.activeRunId=run.id;
  state.status='running';state.activeMission=label;state.startedAt=at;state.updatedAt=at;
@@ -973,6 +984,90 @@ function coreInterruptActiveMission(state,reason='Misi terputus.',now=Date.now()
  if(run){state.status='attention';state.activeMission='';}
  return run;
 }
+
+function coreDelegationWaves(tasks,maxParallel=2){
+ if(!Array.isArray(tasks)||!tasks.length)return {ok:false,reason:'Daftar subtugas kosong.',waves:[]};
+ const limit=Math.max(1,Math.min(2,Math.floor(Number(maxParallel)||2)));
+ const remaining=new Map(tasks.map(task=>[task.id,task])),completed=new Set(),waves=[];
+ while(remaining.size){
+  const ready=[...remaining.values()].filter(task=>(task.dependsOn||[]).every(id=>completed.has(id)));
+  if(!ready.length)return {ok:false,reason:'Dependensi membentuk siklus atau tidak dapat diselesaikan.',waves:[]};
+  const writer=ready.find(task=>task.agent==='builder');
+  const wave=writer?[writer]:ready.slice(0,limit);
+  waves.push(wave.map(task=>task.id));
+  wave.forEach(task=>{completed.add(task.id);remaining.delete(task.id)});
+ }
+ return {ok:true,waves};
+}
+function coreNormalizeDelegationPlan(raw){
+ const source=Array.isArray(raw)?{tasks:raw}:raw&&typeof raw==='object'?raw:{};
+ const input=Array.isArray(source.tasks)?source.tasks:[];
+ if(input.length<2||input.length>8)return {ok:false,reason:'Jumlah subtugas harus 2 sampai 8.',tasks:[],waves:[]};
+ const allowed=['architect','builder','tester','guardian'];
+ const ids=new Set(),tasks=[];
+ for(const item of input){
+  if(!item||typeof item!=='object')return {ok:false,reason:'Format subtugas tidak sah.',tasks:[],waves:[]};
+  const id=String(item.id||'').trim().toLowerCase(),agent=String(item.agent||'').trim().toLowerCase();
+  if(!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)||ids.has(id))return {ok:false,reason:'ID subtugas kosong, tidak sah, atau duplikat.',tasks:[],waves:[]};
+  if(!allowed.includes(agent))return {ok:false,reason:'Role agen tidak diizinkan: '+coreCleanText(agent,32),tasks:[],waves:[]};
+  const title=coreCleanText(item.title,90),objective=coreCleanText(item.objective,700);
+  if(!title||!objective)return {ok:false,reason:'Setiap subtugas wajib memiliki judul dan tujuan.',tasks:[],waves:[]};
+  const dependencies=Array.isArray(item.dependsOn)?item.dependsOn:[];
+  if(dependencies.length>6||dependencies.some(dep=>typeof dep!=='string'))return {ok:false,reason:'Daftar dependensi subtugas tidak sah.',tasks:[],waves:[]};
+  const dependsOn=[...new Set(dependencies.map(dep=>dep.trim().toLowerCase()))];
+  if(dependsOn.includes(id))return {ok:false,reason:'Subtugas tidak boleh bergantung pada dirinya sendiri.',tasks:[],waves:[]};
+  ids.add(id);tasks.push({id,agent,title,objective,dependsOn});
+ }
+ for(const task of tasks){
+  if(task.dependsOn.some(id=>!ids.has(id)))return {ok:false,reason:'Dependensi tidak ditemukan pada subtugas '+task.id+'.',tasks:[],waves:[]};
+ }
+ if(!tasks.some(task=>task.agent==='builder'))return {ok:false,reason:'Rencana wajib memiliki minimal satu subtugas Pembangun.',tasks:[],waves:[]};
+ const graph=coreDelegationWaves(tasks,2);
+ if(!graph.ok)return {ok:false,reason:graph.reason,tasks:[],waves:[]};
+ return {ok:true,reason:'',tasks,waves:graph.waves,maxParallel:2};
+}
+
+
+function coreParseDelegationBlock(source){
+ const match=String(source||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)\s*<<<ENDDELEGATION>>>/i);
+ if(!match)return {ok:false,reason:'Blok delegasi tidak ditemukan.',tasks:[],waves:[]};
+ const raw=match[1].trim();
+ try{return coreNormalizeDelegationPlan(JSON.parse(raw))}
+ catch(error){return {ok:false,reason:'JSON rencana delegasi tidak valid.',tasks:[],waves:[]}}
+}
+function coreDefaultDelegationPlan(){
+ return coreNormalizeDelegationPlan({tasks:[
+  {id:'implement-core',agent:'builder',title:'Implementasi inti',objective:'Implementasikan fitur inti dan alur utama sesuai spesifikasi Arsitek. Pertahankan struktur proyek dan batas maksimal berkas.',dependsOn:[]},
+  {id:'acceptance-review',agent:'tester',title:'Review penerimaan',objective:'Tinjau spesifikasi dan berkas hasil implementasi. Identifikasi edge case, aksesibilitas, dan perilaku yang perlu diverifikasi.',dependsOn:['implement-core']},
+  {id:'security-review',agent:'guardian',title:'Review keamanan',objective:'Tinjau input, penyimpanan data, batas browser, injection, kebocoran rahasia, dan akses eksternal.',dependsOn:['implement-core']}
+ ]});
+}
+function coreAttachDelegationPlan(state,runId,plan,now=Date.now()){
+ if(!state||!Array.isArray(state.missionRuns)||!plan||plan.ok!==true)return false;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
+ if(!run)return false;
+ const normalized=coreNormalizeDelegationPlan(plan);
+ if(!normalized.ok)return false;
+ run.delegation={createdAt:Number(now)||Date.now(),maxParallel:2,tasks:normalized.tasks.map(task=>({...task,status:'pending',attempts:0,startedAt:0,finishedAt:0,detail:''}))};
+ run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;
+ return true;
+}
+function coreUpdateDelegationTask(state,runId,taskId,status,detail='',now=Date.now()){
+ const allowed=['running','completed','failed','skipped'];
+ if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
+ const task=run&&run.delegation&&run.delegation.tasks.find(item=>item.id===taskId);
+ if(!task)return null;
+ const at=Number(now)||Date.now();
+ if(status==='running'){
+  if(task.status!=='running')task.attempts=Math.min(3,task.attempts+1);
+  task.status='running';task.startedAt=at;task.finishedAt=0;
+ }else{task.status=status;task.finishedAt=at}
+ task.detail=coreCleanText(detail,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ run.updatedAt=at;state.updatedAt=at;
+ return task;
+}
+
 function coreAddSharedMemory(state,value,options={}){
  const text=coreCleanText(value,420);
  if(!coreSafeMemoryText(text))return {ok:false,reason:'Catatan kosong atau memuat rahasia/instruksi yang tidak aman.'};
