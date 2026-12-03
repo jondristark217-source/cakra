@@ -200,3 +200,60 @@ test('memory fallbacks shadow stale browser storage after failed writes and remo
   context.storageApi.sessionRemove('session');
   assert.equal(context.storageApi.sessionGet('session'), null, 'failed session removal must leave an in-memory tombstone');
 });
+
+
+test('menu accessibility and core navigation are resilient to optional initializer failures', () => {
+  assert.match(html, /id="menuToggle"[^>]*aria-controls="mainMenu"[^>]*aria-haspopup="menu"/);
+  assert.match(html, /id="mainMenu"[^>]*aria-hidden="true"/);
+  assert.match(html, /function setMainMenuOpen\(open\)/);
+  assert.match(html, /function runOptionalInitializer\(name,initialize,recover\)/);
+  const navBinding = html.indexOf("document.querySelectorAll('.nav-btn').forEach");
+  const optionalInit = html.indexOf("runOptionalInitializer('Tampilan misi'");
+  assert.ok(navBinding >= 0 && optionalInit > navBinding, 'core navigation must bind before optional feature boot');
+  for (const label of ['Tampilan misi', 'Pipeline agen', 'Terminal agen', 'Studio kreatif']) {
+    assert.ok(html.includes("runOptionalInitializer('" + label + "'"), label + ' must be isolated');
+  }
+});
+
+test('menu expanded state stays synchronized with its visible and accessible state', () => {
+  const match = html.match(/function setMainMenuOpen\(open\)\{[^\n]*\}/);
+  assert.ok(match, 'setMainMenuOpen must exist as a small state helper');
+  const nodes = {
+    menu: {
+      open: false, attributes: {},
+      classList: { toggle(name, enabled) { nodes.menu.open = enabled; }, contains() { return nodes.menu.open; } },
+      setAttribute(name, value) { this.attributes[name] = value; }
+    },
+    toggle: { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }
+  };
+  const context = { $: id => id === 'mainMenu' ? nodes.menu : nodes.toggle };
+  vm.runInNewContext(match[0] + ';globalThis.setMenu = setMainMenuOpen;', context);
+  assert.equal(context.setMenu(true), true);
+  assert.equal(nodes.menu.open, true);
+  assert.equal(nodes.menu.attributes['aria-hidden'], 'false');
+  assert.equal(nodes.toggle.attributes['aria-expanded'], 'true');
+  assert.equal(nodes.toggle.attributes['aria-label'], 'Tutup menu');
+  assert.equal(context.setMenu(false), false);
+  assert.equal(nodes.menu.open, false);
+  assert.equal(nodes.menu.attributes['aria-hidden'], 'true');
+  assert.equal(nodes.toggle.attributes['aria-expanded'], 'false');
+  assert.equal(nodes.toggle.attributes['aria-label'], 'Buka menu');
+});
+
+test('project selection recovers when saved project state is empty or has a stale active ID', () => {
+  const match = html.match(/function ensureProjectSelection\(\)\{[^\n]*\}/);
+  assert.ok(match, 'ensureProjectSelection must exist');
+  const context = {
+    S: { projects: {}, cur: 'missing' },
+    makeProject: () => ({ id: 'recovered', project: { name: 'Recovered', files: {} } })
+  };
+  vm.runInNewContext(match[0] + ';globalThis.ensure = ensureProjectSelection;', context);
+  context.ensure();
+  assert.equal(context.S.cur, 'recovered');
+  assert.equal(context.S.projects.recovered.name, 'Recovered');
+  context.S.projects.second = { name: 'Second', files: {} };
+  context.S.cur = 'stale';
+  context.ensure();
+  assert.equal(context.S.cur, 'recovered');
+  assert.match(html, /function renderProjectControls\(\)\{ensureProjectSelection\(\);/);
+});
