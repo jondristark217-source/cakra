@@ -730,12 +730,12 @@ html,body{background:var(--bg);color:var(--text)}
       <section class="core-console" id="coreOverview" aria-label="Cakra Central Intelligence">
         <div class="core-console-head"><div><div class="core-console-title">CAKRA · CENTRAL INTELLIGENCE</div><small class="core-console-sub">Satu pusat koordinasi · enam agen spesialis · memori bersama</small></div><span class="core-status" id="coreStatus">STANDBY</span></div>
         <p class="core-mission-text" id="coreMissionText">Core siap mengoordinasikan agen dan workspace.</p>
-        <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span><span class="core-stat">Mission journal<strong id="coreMissionCount">0</strong></span></div>
-        <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreMissionPanel">Mission journal</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button></div>
+        <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span><span class="core-stat">Mission journal<strong id="coreMissionCount">0</strong></span><span class="core-stat">SIAS evidence<strong id="coreSiasEvidenceCount">0</strong></span></div>
+        <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreMissionPanel">Mission journal</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button><button type="button" class="btn" data-core-panel-toggle="coreSiasPanel">Self-improving</button></div>
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
         <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
-        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
@@ -926,7 +926,19 @@ function coreNormalizeState(raw){
   })
  })).filter(item=>item.id&&item.mission).slice(-24);
  const active=missionRuns.find(item=>item.id===source.activeRunId&&item.status==='running');
- return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,activeRunId:active?active.id:null};
+ const savedSias=source.sias&&typeof source.sias==='object'?source.sias:{};
+ const siasAgents=['architect','builder','tester','guardian','release','report'];
+ const agentMetrics={};
+ siasAgents.forEach(agent=>{
+  const metric=savedSias.agentMetrics&&savedSias.agentMetrics[agent]||{};
+  agentMetrics[agent]={samples:Math.max(0,Math.min(10000,Number(metric.samples)||0)),averageScore:Math.max(0,Math.min(100,Number(metric.averageScore)||0)),successes:Math.max(0,Math.min(10000,Number(metric.successes)||0)),failures:Math.max(0,Math.min(10000,Number(metric.failures)||0)),updatedAt:Number(metric.updatedAt)||0};
+ });
+ const learningHistory=(Array.isArray(savedSias.learningHistory)?savedSias.learningHistory:[]).filter(item=>item&&typeof item==='object').map(item=>{
+  const scores={};siasAgents.forEach(agent=>{if(Number.isFinite(Number(item.agentScores&&item.agentScores[agent])))scores[agent]=Math.max(0,Math.min(100,Number(item.agentScores[agent])))});
+  return {runId:coreCleanText(item.runId,100),status:runStatuses.includes(item.status)?item.status:'attention',at:Number(item.at)||0,agentScores:scores};
+ }).filter(item=>item.runId).slice(-40);
+ const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory};
+ return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,sias,activeRunId:active?active.id:null};
 }
 function coreOrderDelegationTasks(tasks){
  if(!Array.isArray(tasks)||!tasks.length||tasks.length>8)return null;
@@ -969,6 +981,82 @@ function coreDefaultDelegationPlan(){
   {id:'review-security',agent:'guardian',task:'Review client-side data handling, input safety, storage, and external network boundaries.',dependsOn:['implement-core']},
   {id:'review-release',agent:'release',task:'Assess release readiness and list claims or deployment steps that remain unverified.',dependsOn:['review-acceptance','review-security']}
  ]);
+}
+function coreSiasSafetyInvariant(state){
+ const sias=state&&state.sias;
+ if(!sias||sias.mode!=='bounded'||sias.safetyLocked!==true)return false;
+ const agents=['architect','builder','tester','guardian','release','report'];
+ return agents.every(agent=>{
+  const metric=sias.agentMetrics&&sias.agentMetrics[agent];
+  return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100;
+ });
+}
+function coreSiasAgentScore(state,agent){
+ const metric=state&&state.sias&&state.sias.agentMetrics&&state.sias.agentMetrics[agent];
+ return {score:metric&&metric.samples?Math.max(0,Math.min(100,Number(metric.averageScore)||0)):50,samples:metric?Number(metric.samples)||0:0,confidence:metric&&metric.samples?Math.min(1,metric.samples/10):0};
+}
+function coreRecordMissionOutcome(state,runId,now=Date.now()){
+ if(!state||!Array.isArray(state.missionRuns)||!state.sias)return null;
+ const run=state.missionRuns.find(item=>item.id===runId);
+ if(!run||!['completed','attention','failed','stopped','interrupted'].includes(run.status)||run.siasRecordedAt)return null;
+ const agents=['architect','builder','tester','guardian','release','report'];
+ const stageScore=stage=>{
+  if(!stage||!['completed','failed','skipped'].includes(stage.status))return null;
+  if(stage.status==='failed')return 0;
+  if(stage.status==='skipped')return 50;
+  return Math.max(0,100-Math.max(0,(Number(stage.attempts)||1)-1)*10);
+ };
+ const scores={};
+ agents.forEach(agent=>{
+  const tasks=(Array.isArray(run.delegation)?run.delegation:[]).filter(task=>task.agent===agent&&['completed','failed','skipped'].includes(task.status));
+  let values=tasks.map(task=>task.status==='completed'?100:task.status==='failed'?0:50);
+  if(!values.length){
+   const stage=(run.stages||[]).find(item=>item.id===agent);
+   const value=stageScore(stage);
+   if(value!==null)values=[value];
+  }
+  if(!values.length)return;
+  const score=Math.round(values.reduce((sum,value)=>sum+value,0)/values.length);
+  scores[agent]=score;
+  const metric=state.sias.agentMetrics[agent];
+  metric.samples=Math.min(10000,metric.samples+1);
+  metric.averageScore=Math.round(((metric.averageScore*(metric.samples-1))+score)/metric.samples);
+  if(score>=70)metric.successes=Math.min(10000,metric.successes+1);else metric.failures=Math.min(10000,metric.failures+1);
+  metric.updatedAt=Number(now)||Date.now();
+ });
+ if(!Object.keys(scores).length)return null;
+ state.sias.evidenceCount=Math.min(10000,state.sias.evidenceCount+1);
+ const record={runId:run.id,status:run.status,at:Number(now)||Date.now(),agentScores:scores};
+ state.sias.learningHistory.push(record);
+ state.sias.learningHistory=state.sias.learningHistory.slice(-40);
+ run.siasRecordedAt=record.at;
+ state.updatedAt=record.at;
+ return record;
+}
+function coreOptimizeDelegationPlan(state,rawPlan,now=Date.now()){
+ const validated=coreValidateDelegationPlan(rawPlan);
+ if(!validated)return {plan:null,adaptive:false,reason:'invalid_plan',at:Number(now)||Date.now()};
+ const baseline=validated.map(task=>({...task,dependsOn:task.dependsOn.slice()}));
+ if(!state||!state.sias||!state.sias.enabled||!coreSiasSafetyInvariant(state))return {plan:baseline,adaptive:false,reason:'learning_disabled_or_safety_locked',at:Number(now)||Date.now()};
+ if(state.sias.evidenceCount<state.sias.minSamples)return {plan:baseline,adaptive:false,reason:'insufficient_evidence',at:Number(now)||Date.now()};
+ const originalIndex=new Map(baseline.map((task,index)=>[task.id,index]));
+ const indegree=new Map(baseline.map(task=>[task.id,task.dependsOn.length]));
+ const ordered=[];
+ while(ordered.length<baseline.length){
+  const ready=baseline.filter(task=>!ordered.some(done=>done.id===task.id)&&indegree.get(task.id)===0);
+  if(!ready.length)return {plan:baseline,adaptive:false,reason:'dependency_validation_failed',at:Number(now)||Date.now()};
+  ready.sort((a,b)=>{
+   const left=coreSiasAgentScore(state,a.agent),right=coreSiasAgentScore(state,b.agent);
+   const leftAdjusted=left.score*(0.5+left.confidence*0.5),rightAdjusted=right.score*(0.5+right.confidence*0.5);
+   return rightAdjusted-leftAdjusted||originalIndex.get(a.id)-originalIndex.get(b.id);
+  });
+  const next=ready[0];ordered.push(next);
+  baseline.forEach(task=>{if(task.dependsOn.includes(next.id))indegree.set(task.id,indegree.get(task.id)-1)});
+ }
+ const plan=ordered.map(task=>({...task,dependsOn:task.dependsOn.slice()}));
+ const safe=coreValidateDelegationPlan(plan);
+ if(!safe||safe.length!==baseline.length)return {plan:baseline,adaptive:false,reason:'safe_fallback',at:Number(now)||Date.now()};
+ return {plan:safe,adaptive:true,reason:'evidence_ranked_independent_tasks',at:Number(now)||Date.now()};
 }
 function extractDelegationPlan(text){
  const match=String(text||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
@@ -1028,6 +1116,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(state.activeRunId===runId)state.activeRunId=null;
  state.status=status==='completed'?'completed':status==='failed'?'failed':status==='stopped'?'stopped':'attention';
  state.activeMission='';state.updatedAt=at;
+ coreRecordMissionOutcome(state,runId,at);
  return run;
 }
 function coreInterruptActiveMission(state,reason='Misi terputus.',now=Date.now()){
@@ -1127,6 +1216,8 @@ function renderCoreOverview(){
  if(memoryCount)memoryCount.textContent=String(S.core.sharedMemory.length);
  if(pendingCount)pendingCount.textContent=String(S.core.approvals.filter(item=>item.status==='pending').length);
  if(eventCount)eventCount.textContent=String(S.core.events.length);const missionCount=root.querySelector('#coreMissionCount');if(missionCount)missionCount.textContent=String((S.core.missionRuns||[]).length);
+ const siasCount=root.querySelector('#coreSiasEvidenceCount');if(siasCount)siasCount.textContent=String(S.core.sias?.evidenceCount||0);
+ const siasList=root.querySelector('#coreSiasAgentList');if(siasList){siasList.replaceChildren();const labels={architect:'Bima · Arsitek',builder:'Laras · Pembangun',tester:'Raka · Penguji',guardian:'Danu · Penjaga',release:'Sekar · Perilis',report:'Nadi · Laporan'};Object.keys(labels).forEach(agent=>{const metric=S.core.sias?.agentMetrics?.[agent]||{samples:0,averageScore:0};const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=labels[agent]+' · '+metric.samples+' bukti';const body=document.createElement('p');body.textContent=metric.samples?('Quality score '+metric.averageScore+'/100 · '+metric.successes+' berhasil · '+metric.failures+' perlu perbaikan'):'Belum ada bukti performa terverifikasi.';row.append(meta,body);siasList.append(row)})}
  const memoryList=root.querySelector('#coreSharedMemoryList');
  if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
   S.core.sharedMemory.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=item.category+' · '+item.agent;const body=document.createElement('p');body.textContent=item.text;row.append(meta,body);memoryList.append(row)})}
@@ -1806,8 +1897,11 @@ async function runMission(mission,opts={}){
   checkpoint('architect','running','Menyusun spesifikasi dan kriteria penerimaan.');setAgentStatus('architect','run','Menyusun rencana…');activity('Bima','Menyusun rencana teknis dan uji akseptasi.');spec=await callAgent('architect',makeArchitecturePrompt(text));current().spec=spec;tests=extractTestSpec(spec);current().tests=tests;setAgentStatus('architect','ok',parseRisk(spec)==='tinggi'?'Risiko komoditas tinggi':'Rencana dan '+tests.length+' langkah uji disiapkan');checkpoint('architect','completed','Spesifikasi dan '+tests.length+' langkah uji disiapkan.');
   const appName=parseAppName(spec);if(appName&&/^Proyek\s+\d+$/i.test(current().name)){current().name=appName;renderProjectControls()};if(parseRisk(spec)==='tinggi'){activity('Direktur','Peringatan: risiko komoditas dinilai tinggi oleh Arsitek.');}
   const architectPlan=extractDelegationPlan(spec);
-  const delegationPlan=architectPlan||coreDefaultDelegationPlan();
+  const proposedPlan=architectPlan||coreDefaultDelegationPlan();
+  const siasDecision=coreOptimizeDelegationPlan(S.core,proposedPlan,Date.now());
+  const delegationPlan=siasDecision.plan||coreDefaultDelegationPlan();
   if(!architectPlan)activity('Direktur','Rencana delegasi tidak valid atau tidak tersedia; Core memakai task graph fallback yang aman.');
+  if(siasDecision.adaptive)activity('Learning Engine','Strategi delegasi diurutkan berdasarkan '+S.core.sias.evidenceCount+' misi terverifikasi; perubahan hanya pada urutan tugas independen.');
   if(journalRun){coreSetDelegationPlan(S.core,journalRun.id,delegationPlan,Date.now());renderCoreOverview();persist()}
   activity('Direktur','Task graph: '+delegationPlan.length+' tugas · '+[...new Set(delegationPlan.map(task=>task.agent))].join(', ')+'. Dependensi divalidasi Core.');
   checkpoint('builder','running','Menjalankan '+delegationPlan.length+' delegated task sesuai dependensi.');
