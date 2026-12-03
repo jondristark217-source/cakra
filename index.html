@@ -580,7 +580,7 @@ html,body{background:var(--bg);color:var(--text)}
 .core-console-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .core-console-panel[hidden]{display:none}
 .core-panel-title{margin:0 0 8px;font:600 10px var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
-.core-memory-list,.core-approval-list,.core-event-list{display:grid;gap:7px;max-height:230px;overflow:auto}
+.core-memory-list,.core-approval-list,.core-event-list,.core-mission-list{display:grid;gap:7px;max-height:230px;overflow:auto}
 .core-memory-item,.core-approval-item,.core-event-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
 .core-memory-copy,.core-approval-copy{min-width:0;flex:1}
 .core-memory-copy small,.core-approval-copy small,.core-event-item small{display:block;color:var(--muted);font:9px var(--mono)}
@@ -731,9 +731,10 @@ html,body{background:var(--bg);color:var(--text)}
         <div class="core-console-head"><div><div class="core-console-title">CAKRA · CENTRAL INTELLIGENCE</div><small class="core-console-sub">Satu pusat koordinasi · enam agen spesialis · memori bersama</small></div><span class="core-status" id="coreStatus">STANDBY</span></div>
         <p class="core-mission-text" id="coreMissionText">Core siap mengoordinasikan agen dan workspace.</p>
         <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span></div>
-        <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button></div>
+        <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreMissionPanel">Mission journal</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button></div>
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
+        <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
         <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
@@ -908,7 +909,69 @@ function coreNormalizeState(raw){
   id:coreCleanText(item.id,80)||'event-'+Math.random().toString(36).slice(2,9),agent:coreCleanText(item.agent,40)||'Core',
   kind:coreCleanText(item.kind,32)||'activity',message:coreCleanText(item.message,240),at:Number(item.at)||Date.now()
  })).filter(item=>item.message).slice(-80);
- return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events};
+ const missionStageIds=['architect','builder','tester','guardian','release','report'];
+ const stageStatuses=['pending','running','completed','failed','skipped'];
+ const runStatuses=['running','completed','attention','failed','stopped','interrupted'];
+ const safeJournalText=value=>coreCleanText(value,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ const missionRuns=(Array.isArray(source.missionRuns)?source.missionRuns:[]).filter(item=>item&&typeof item==='object').map(item=>({
+  id:coreCleanText(item.id,100),mission:coreCleanText(item.mission,1000),projectId:coreCleanText(item.projectId,80),
+  status:runStatuses.includes(item.status)?item.status:'interrupted',
+  currentStage:missionStageIds.includes(item.currentStage)?item.currentStage:'architect',
+  startedAt:Number(item.startedAt)||0,updatedAt:Number(item.updatedAt)||Number(item.startedAt)||Date.now(),finishedAt:Number(item.finishedAt)||0,
+  summary:safeJournalText(item.summary),
+  stages:missionStageIds.map(stageId=>{
+   const saved=(Array.isArray(item.stages)?item.stages:[]).find(stage=>stage&&stage.id===stageId)||{};
+   return {id:stageId,status:stageStatuses.includes(saved.status)?saved.status:'pending',attempts:Math.max(0,Math.min(10,Number(saved.attempts)||0)),startedAt:Number(saved.startedAt)||0,finishedAt:Number(saved.finishedAt)||0,detail:safeJournalText(saved.detail)};
+  })
+ })).filter(item=>item.id&&item.mission).slice(-24);
+ const active=missionRuns.find(item=>item.id===source.activeRunId&&item.status==='running');
+ return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,activeRunId:active?active.id:null};
+}
+function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
+ if(!state||typeof state!=='object')return null;
+ const label=coreCleanText(mission,1000);if(!label)return null;
+ if(state.activeRunId)coreInterruptActiveMission(state,'Misi digantikan oleh misi baru.',now);
+ const at=Number(now)||Date.now();
+ const stages=['architect','builder','tester','guardian','release','report'].map(id=>({id,status:'pending',attempts:0,startedAt:0,finishedAt:0,detail:''}));
+ const run={id:'mission-'+at+'-'+Math.random().toString(36).slice(2,8),mission:label,projectId:coreCleanText(projectId,80),status:'running',currentStage:'architect',startedAt:at,updatedAt:at,finishedAt:0,summary:'',stages};
+ state.missionRuns=Array.isArray(state.missionRuns)?state.missionRuns:[];
+ state.missionRuns.push(run);state.missionRuns=state.missionRuns.slice(-24);state.activeRunId=run.id;
+ state.status='running';state.activeMission=label;state.startedAt=at;state.updatedAt=at;
+ return run;
+}
+function coreUpdateMissionStage(state,runId,stageId,status,detail='',now=Date.now()){
+ const stages=['architect','builder','tester','guardian','release','report'];
+ if(!state||!Array.isArray(state.missionRuns)||!stages.includes(stageId)||!['running','completed','failed','skipped'].includes(status))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
+ if(!run)return null;
+ const stage=run.stages.find(item=>item.id===stageId);if(!stage)return null;
+ const at=Number(now)||Date.now();
+ if(status==='running'){
+  if(stage.status!=='running')stage.attempts=Math.min(10,stage.attempts+1);
+  stage.status='running';stage.startedAt=at;stage.finishedAt=0;
+ }else{
+  stage.status=status;stage.finishedAt=at;
+ }
+ const clean=coreCleanText(detail,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ stage.detail=clean;run.currentStage=stageId;run.updatedAt=at;state.updatedAt=at;
+ return stage;
+}
+function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
+ const allowed=['completed','attention','failed','stopped','interrupted'];
+ if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
+ const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
+ if(!run)return null;
+ const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
+ if(state.activeRunId===runId)state.activeRunId=null;
+ state.status=status==='completed'?'completed':status==='failed'?'failed':status==='stopped'?'stopped':'attention';
+ state.activeMission='';state.updatedAt=at;
+ return run;
+}
+function coreInterruptActiveMission(state,reason='Misi terputus.',now=Date.now()){
+ const id=state&&state.activeRunId;if(!id)return null;
+ const run=coreFinishMissionRun(state,id,'interrupted',reason,now);
+ if(run){state.status='attention';state.activeMission='';}
+ return run;
 }
 function coreAddSharedMemory(state,value,options={}){
  const text=coreCleanText(value,420);
@@ -1000,13 +1063,18 @@ function renderCoreOverview(){
  if(mission)mission.textContent=S.core.activeMission||'Core siap mengoordinasikan agen dan workspace.';
  if(memoryCount)memoryCount.textContent=String(S.core.sharedMemory.length);
  if(pendingCount)pendingCount.textContent=String(S.core.approvals.filter(item=>item.status==='pending').length);
- if(eventCount)eventCount.textContent=String(S.core.events.length);
+ if(eventCount)eventCount.textContent=String(S.core.events.length);const missionCount=root.querySelector('#coreMissionCount');if(missionCount)missionCount.textContent=String((S.core.missionRuns||[]).length);
  const memoryList=root.querySelector('#coreSharedMemoryList');
  if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
   S.core.sharedMemory.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=item.category+' · '+item.agent;const body=document.createElement('p');body.textContent=item.text;row.append(meta,body);memoryList.append(row)})}
  const approvalList=root.querySelector('#coreApprovalList');
  if(approvalList){approvalList.replaceChildren();const pending=S.core.approvals.filter(item=>item.status==='pending').slice().reverse();if(!pending.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Tidak ada tindakan yang menunggu persetujuan.';approvalList.append(empty)}
   pending.forEach(item=>{const row=document.createElement('article');row.className='core-approval-item';const copy=document.createElement('div');copy.className='core-approval-copy';const title=document.createElement('strong');title.textContent=item.action+' · '+item.agent;const target=document.createElement('p');target.textContent=item.target;const reason=document.createElement('small');reason.textContent=item.reason+' Risiko: '+item.risk.toUpperCase()+'.';copy.append(title,target,reason);const actions=document.createElement('div');actions.className='core-approval-actions';const approve=document.createElement('button');approve.type='button';approve.className='btn';approve.textContent='Setujui';approve.dataset.coreApprove=item.id;const reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='Tolak';reject.dataset.coreReject=item.id;actions.append(approve,reject);row.append(copy,actions);approvalList.append(row)})}
+ const missionList=root.querySelector('#coreMissionList');
+ if(missionList){missionList.replaceChildren();const runs=(S.core.missionRuns||[]).slice().reverse().slice(0,8);if(!runs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada riwayat misi. Setiap misi akan menyimpan checkpoint dan hasil akhir di sini.';missionList.append(empty)}
+  const labels={architect:'Arsitek',builder:'Pembangun',tester:'Penguji',guardian:'Penjaga',release:'Rilis',report:'Laporan'};
+  const statuses={running:'BERJALAN',completed:'SELESAI',attention:'PERLU PERHATIAN',failed:'GAGAL',stopped:'DIHENTIKAN',interrupted:'TERPUTUS'};
+  runs.forEach(run=>{const row=document.createElement('article');row.className='core-event-item';const copy=document.createElement('div');copy.className='core-memory-copy';const meta=document.createElement('small');meta.textContent=(statuses[run.status]||run.status.toUpperCase())+' · '+new Date(run.updatedAt||run.startedAt).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'});const body=document.createElement('p');body.textContent=run.mission;const progress=document.createElement('small');const done=run.stages.filter(stage=>['completed','skipped'].includes(stage.status)).length;const current=labels[run.currentStage]||run.currentStage;progress.textContent=done+'/'+run.stages.length+' tahap selesai · '+current+(run.summary?' · '+run.summary:'');copy.append(meta,body,progress);row.append(copy);missionList.append(row)})}
  const eventList=root.querySelector('#coreEventList');
  if(eventList){eventList.replaceChildren();if(!S.core.events.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Aktivitas Core akan muncul di sini.';eventList.append(empty)}
   S.core.events.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-event-item';const meta=document.createElement('small');meta.textContent=item.agent+' · '+new Date(item.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});const body=document.createElement('p');body.textContent=item.message;row.append(meta,body);eventList.append(row)})}
@@ -1029,6 +1097,7 @@ function initCakraCoreUi(){
  renderCoreOverview();
 }
 S.core=coreNormalizeState(S.core);
+if(S.core.activeRunId){const interrupted=coreInterruptActiveMission(S.core,'Halaman dimuat ulang sebelum misi selesai.',Date.now());if(interrupted){coreRecordEvent('Core','Pemulihan: misi "'+interrupted.mission.slice(0,90)+'" terputus pada tahap '+interrupted.currentStage+'. Tidak dijalankan ulang otomatis.','recovery');persist();}}
 const PERSONAL_AGENTS=[{key:'architect',name:'Bima',role:'Arsitek'},{key:'builder',name:'Laras',role:'Pembangun'},{key:'tester',name:'Raka',role:'Penguji'},{key:'guardian',name:'Danu',role:'Penjaga'},{key:'release',name:'Sekar',role:'Perilis'},{key:'report',name:'Nadi',role:'Laporan'}];
 const PERSONALITY={architect:'Tenang, visioner, runut; kelemahan: terlalu lama merencanakan.',builder:'Cekatan, ceria, praktis; kadang terburu-buru.',tester:'Skeptis tapi adil, teliti, dan sulit puas.',guardian:'Waspada, tegas, protektif, irit bicara; kadang curiga berlebihan.',release:'Rapi, tepat waktu, hangat, dan cerewet soal hal kecil.',report:'Jujur, ringkas, angka dulu, dan kurang basa-basi.'};
 S.amem=S.amem&&typeof S.amem==='object'?S.amem:{};PERSONAL_AGENTS.forEach(a=>{S.amem[a.key]=Array.isArray(S.amem[a.key])?S.amem[a.key].filter(x=>typeof x==='string').map(x=>x.slice(0,160)).slice(-12):[]});
