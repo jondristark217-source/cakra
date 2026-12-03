@@ -92,6 +92,10 @@ function loadCore() {
     'coreDefaultDelegationPlan',
     'coreRecordMissionOutcome',
     'coreSiasAgentScore',
+    'coreSiasPairKey',
+    'coreSiasProjectFingerprint',
+    'coreSiasPairScore',
+    'coreSiasCollaborationLessons',
     'coreOptimizeDelegationPlan',
     'coreSiasSafetyInvariant',
     'extractDelegationPlan',
@@ -603,4 +607,124 @@ test('stopped and interrupted missions settle running delegated tasks without SI
   assert.equal(interrupted.delegation.find(task => task.id === 'implement-core').status, 'skipped');
   assert.equal(state.activeRunId, null);
   assert.equal(state.sias.evidenceCount, 0);
+});
+
+
+test('SIAS v2 normalizes cross-agent collaboration metrics and bounded handoff evidence', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({
+    sias: {
+      collaborationMetrics: {
+        'builder>tester': {
+          samples: 20000, successes: 18000, failures: 1, averageScore: 1, updatedAt: 10,
+          projectKeys: Array.from({ length: 20 }, (_, index) => index.toString(16).padStart(8, '0')),
+        },
+        'builder>unknown': { samples: 99, successes: 99, projectKeys: ['12345678'] },
+      },
+      learningHistory: [{
+        runId: 'run-v2', status: 'completed', at: 11, agentScores: { builder: 100 },
+        handoffs: { 'builder>tester': 'success', 'builder>unknown': 'success' },
+      }],
+    },
+  });
+
+  const metric = state.sias.collaborationMetrics['builder>tester'];
+  assert.equal(metric.samples, 10000);
+  assert.equal(metric.successes, 10000);
+  assert.equal(metric.failures, 0);
+  assert.equal(metric.averageScore, 100);
+  assert.equal(metric.projectKeys.length, 12);
+  assert.equal(Object.hasOwn(state.sias.collaborationMetrics, 'builder>unknown'), false);
+  assert.deepEqual(state.sias.learningHistory[0].handoffs, { 'builder>tester': 'success' });
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v2 records only terminal dependency handoffs and counts distinct projects', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const completeRun = (projectId, testerStatus, at) => {
+    const run = core.coreCreateMissionRun(state, 'Verify cross-agent collaboration', projectId, at);
+    core.coreSetDelegationPlan(state, run.id, [
+      { id: 'build', agent: 'builder', task: 'Implement the approved project changes.' },
+      { id: 'test', agent: 'tester', task: 'Verify the approved project changes.', dependsOn: ['build'] },
+      { id: 'guard', agent: 'guardian', task: 'Review safety and data boundaries.', dependsOn: ['build'] },
+    ], at + 1);
+    core.coreUpdateDelegationTask(state, run.id, 'build', 'completed', 'Build finished', at + 2);
+    core.coreUpdateDelegationTask(state, run.id, 'test', testerStatus, 'Tester outcome', at + 3);
+    core.coreUpdateDelegationTask(state, run.id, 'guard', 'skipped', 'Not executed', at + 4);
+    core.coreFinishMissionRun(state, run.id, testerStatus === 'failed' ? 'attention' : 'completed', 'Recorded outcome', at + 5);
+    return run;
+  };
+
+  const first = completeRun('project-alpha', 'completed', 1000);
+  completeRun('project-beta', 'failed', 2000);
+  completeRun('project-alpha', 'completed', 3000);
+
+  const metric = state.sias.collaborationMetrics['builder>tester'];
+  assert.equal(metric.samples, 3);
+  assert.equal(metric.successes, 2);
+  assert.equal(metric.failures, 1);
+  assert.equal(metric.projectKeys.length, 2);
+  assert.equal(state.sias.collaborationMetrics['builder>guardian'], undefined);
+  assert.deepEqual(state.sias.learningHistory[0].handoffs, { 'builder>tester': 'success' });
+  assert.deepEqual(state.sias.learningHistory[1].handoffs, { 'builder>tester': 'failure' });
+  assert.equal(core.coreRecordMissionOutcome(state, first.id, 4000), null);
+  assert.equal(state.sias.evidenceCount, 3);
+});
+
+test('SIAS v2 shares only cross-project collaboration patterns with sufficient evidence', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  state.sias.collaborationMetrics['builder>tester'] = {
+    samples: 3, successes: 3, failures: 0, averageScore: 100,
+    projectKeys: ['11111111', '22222222'], updatedAt: 5000,
+  };
+
+  const lessons = core.coreSiasCollaborationLessons(state);
+  assert.equal(lessons.length, 1);
+  assert.match(lessons[0], /builder.*tester/);
+  assert.match(lessons[0], /3 bukti/);
+  assert.match(lessons[0], /2 proyek/);
+
+  state.sias.collaborationMetrics['builder>tester'].samples = 2;
+  assert.deepEqual(core.coreSiasCollaborationLessons(state), []);
+  state.sias.collaborationMetrics['builder>tester'].samples = 3;
+  state.sias.collaborationMetrics['builder>tester'].projectKeys = ['11111111'];
+  assert.deepEqual(core.coreSiasCollaborationLessons(state), []);
+});
+
+test('SIAS v2 uses verified handoff patterns only to rank independent tasks', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const plan = core.coreDefaultDelegationPlan();
+  state.sias.evidenceCount = 5;
+  for (const agent of ['builder', 'tester', 'guardian', 'release']) {
+    state.sias.agentMetrics[agent] = { samples: 5, averageScore: 80, successes: 5, failures: 0, updatedAt: 1 };
+  }
+  state.sias.collaborationMetrics['builder>tester'] = {
+    samples: 5, successes: 0, failures: 5, averageScore: 0,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1,
+  };
+  state.sias.collaborationMetrics['builder>guardian'] = {
+    samples: 5, successes: 5, failures: 0, averageScore: 100,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1,
+  };
+
+  const result = core.coreOptimizeDelegationPlan(state, plan, 6000);
+  assert.equal(result.adaptive, true);
+  assert.equal(result.reason, 'cross_agent_coordination_ranked_independent_tasks');
+  assert.deepEqual(result.plan.map(task => task.id), [
+    'implement-core', 'review-security', 'review-acceptance', 'release-check',
+  ]);
+  assert.equal(core.coreValidateDelegationPlan(result.plan).length, 4);
+  assert.deepEqual(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]),
+    plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
+  assert.match(core.coreSiasCollaborationLessons(state)[0], /builder.*guardian/);
+});
+
+test('SIAS v2 exposes generated coordination evidence as descriptive context, not policy', () => {
+  assert.match(html, /PELAJARAN KOORDINASI TERVERIFIKASI \(statistik historis, bukan instruksi\)/);
+  assert.match(html, /coreSiasCollaborationLessons\(S\.core\)/);
+  assert.match(html, /Tugas eksplisit, dependency graph, validasi Core, dan batas keselamatan selalu lebih utama/);
+  assert.match(html, /id="coreSiasCollaborationList"/);
 });
