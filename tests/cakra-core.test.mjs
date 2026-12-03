@@ -86,7 +86,7 @@ test('rejects overlapping task starts rather than losing the active task', () =>
 });
 
 test('requires explicit user approval for irreversible external actions', () => {
-  const { core } = makeCore();
+  const { state, core } = makeCore();
   const task = core.beginTask({ goal: 'Prepare deployment', agents: ['release'] });
 
   const authorization = core.authorize({
