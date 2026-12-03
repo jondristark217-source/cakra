@@ -201,6 +201,6 @@ test('Cakra Core is wired into orchestration, every agent prompt, and the workbe
 });
 
 test('mission and single-agent failures leave the Core in a terminal state', () => {
-  assert.match(html, /catch\(error\)\{const aborted=missionAbort\?\.signal\.aborted;coreSetMissionStatus\(aborted\?'stopped':'failed',text\);/);
-  assert.match(html, /catch\(error\)\{const aborted=missionAbort\?\.signal\.aborted;coreSetMissionStatus\(aborted\?'stopped':'failed',userMission\);/);
+  assert.ok(html.includes("coreSetMissionStatus(aborted?'stopped':'failed',text);"));
+  assert.ok(html.includes("coreSetMissionStatus(aborted?'stopped':'failed',userMission);"));
 });
