@@ -92,10 +92,12 @@ test('the 3D animation loop pauses decorative motion for reduced-motion users', 
 
 
 test('light campus lighting preserves visible grayscale detail instead of washing buildings out', () => {
-  const match = html.match(/function officeThemePalette\(theme\)\{[\s\S]*?\n\s*\}/);
-  assert.ok(match, 'officeThemePalette must exist');
+  const start = html.indexOf('function officeThemePalette(theme){');
+  const end = html.indexOf('\nfunction officeSetNightMode()', start);
+  assert.ok(start >= 0 && end > start, 'officeThemePalette must exist');
+  const functionSource = html.slice(start, end);
   const context = {};
-  vm.runInNewContext(match[0] + ';globalThis.palette = officeThemePalette;', context);
+  vm.runInNewContext(functionSource + ';globalThis.palette = officeThemePalette;', context);
   const light = context.palette('light');
   assert.ok(light.hemiIntensity <= 0.9, 'light-theme hemisphere intensity should be restrained');
   assert.ok(light.sunIntensity <= 1.0, 'light-theme sunlight should preserve material detail');
