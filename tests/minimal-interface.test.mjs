@@ -245,6 +245,7 @@ test('project selection recovers when saved project state is empty or has a stal
   assert.ok(match, 'ensureProjectSelection must exist');
   const context = {
     S: { projects: {}, cur: 'missing' },
+    starter: { 'index.html': '<!doctype html>' },
     makeProject: () => ({ id: 'recovered', project: { name: 'Recovered', files: {} } })
   };
   vm.runInNewContext(match[0] + ';globalThis.ensure = ensureProjectSelection;', context);
