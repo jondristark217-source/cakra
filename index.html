@@ -1021,9 +1021,9 @@ function coreNormalizeSiasForecast(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
  const roles=['builder','tester','guardian','release'];
  const codes=['builder_checkpoint','tester_regression','guardian_review','release_hold','handoff_checkpoint'];
- const taskRisks=(Array.isArray(raw.taskRisks)?raw.taskRisks:[]).slice(0,8).filter(item=>item&&typeof item==='object'&&/^[a-z][a-z0-9-]{1,39}$/.test(String(item.taskId||''))&&roles.includes(item.agent)).map(item=>{const riskScore=Math.max(0,Math.min(100,Number(item.riskScore)||0));return {taskId:String(item.taskId),agent:item.agent,riskScore,riskBand:['low','elevated','high'].includes(item.riskBand)?item.riskBand:coreSiasRiskBand(riskScore),samples:Math.max(0,Math.min(10000,Math.floor(Number(item.samples)||0))),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0))};});
+ const taskRisks=(Array.isArray(raw.taskRisks)?raw.taskRisks:[]).slice(0,8).filter(item=>item&&typeof item==='object'&&/^[a-z][a-z0-9-]{1,39}$/.test(String(item.taskId||''))&&roles.includes(item.agent)).map(item=>{const known=item.riskScore!==null&&item.riskScore!==undefined&&Number.isFinite(Number(item.riskScore));const riskScore=known?Math.max(0,Math.min(100,Number(item.riskScore))):null;return {taskId:String(item.taskId),agent:item.agent,riskScore,riskBand:known&&['low','elevated','high'].includes(item.riskBand)?item.riskBand:(known?coreSiasRiskBand(riskScore):'unknown'),samples:Math.max(0,Math.min(10000,Math.floor(Number(item.samples)||0))),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0))};});
  const handoffRisks=(Array.isArray(raw.handoffRisks)?raw.handoffRisks:[]).slice(0,12).filter(item=>item&&typeof item==='object'&&coreSiasPairKey(item.from,item.to)).map(item=>{const riskScore=Math.max(0,Math.min(100,Number(item.riskScore)||0));return {from:item.from,to:item.to,riskScore,riskBand:['low','elevated','high'].includes(item.riskBand)?item.riskBand:coreSiasRiskBand(riskScore),samples:Math.max(0,Math.min(10000,Math.floor(Number(item.samples)||0))),projects:Math.max(0,Math.min(12,Math.floor(Number(item.projects)||0))),confidence:Math.max(0,Math.min(1,Number(item.confidence)||0))};});
- const available=raw.available===true&&raw.status==='ready'&&Number.isFinite(Number(raw.riskScore));
+ const available=raw.available===true&&raw.status==='ready'&&raw.riskScore!==null&&raw.riskScore!==undefined&&Number.isFinite(Number(raw.riskScore));
  const riskScore=available?Math.max(0,Math.min(100,Math.round(Number(raw.riskScore)))):null;const durations={};
  roles.forEach(agent=>{const count=raw.durationSamplesByAgent&&raw.durationSamplesByAgent[agent];if(Number.isFinite(Number(count)))durations[agent]=Math.max(0,Math.min(10000,Math.floor(Number(count))));});
  const eta=Number(raw.estimatedDurationMs);
@@ -1272,6 +1272,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(Array.isArray(run.delegation))run.delegation.forEach(task=>{
   if(task.status==='running'){
    task.status=status==='stopped'||status==='interrupted'?'skipped':'failed';
+   if(task.status==='failed')task.finishedAt=at;
    task.result=coreCleanText(status==='stopped'||status==='interrupted'?'Misi terhenti sebelum task selesai.':'Misi berakhir sebelum task selesai.',320);
   }
  });
