@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -73,4 +74,35 @@ test('provides an interactive campus mini-map and camera toolbar', () => {
   assert.match(html, /function officeSetNightMode\(/);
   assert.match(html, /office\.autoRotate/);
   assert.match(html, /office\.night/);
+});
+
+
+test('studio focus frames the whole building instead of clipping it against the viewport', () => {
+  const match = html.match(/function officeFocus\\(which='office'\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, 'officeFocus must exist');
+  const context = {
+    office: { quality: { mobile: false }, target: { set(x, y, z) { this.value = [x, y, z]; } } },
+    OFFICE_PEOPLE: [],
+    document: { querySelectorAll: () => [] },
+    $: () => ({ textContent: '' })
+  };
+  vm.runInNewContext(match[0] + ';globalThis.focus = officeFocus;', context);
+  context.focus('image');
+  assert.ok(context.office.radius >= 15, 'desktop Studio camera should keep enough distance to frame the building');
+  assert.ok(context.office.target.value[1] >= 0.9, 'Studio camera should target the building center, not the floor');
+});
+
+test('mobile studio focus also keeps the building inside the camera frame', () => {
+  const match = html.match(/function officeFocus\\(which='office'\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, 'officeFocus must exist');
+  const context = {
+    office: { quality: { mobile: true }, target: { set(x, y, z) { this.value = [x, y, z]; } } },
+    OFFICE_PEOPLE: [],
+    document: { querySelectorAll: () => [] },
+    $: () => ({ textContent: '' })
+  };
+  vm.runInNewContext(match[0] + ';globalThis.focus = officeFocus;', context);
+  context.focus('video');
+  assert.ok(context.office.radius >= 14, 'mobile Studio camera should avoid an extreme close-up');
+  assert.ok(context.office.target.value[1] >= 0.9);
 });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -87,4 +88,17 @@ test('the 3D animation loop pauses decorative motion for reduced-motion users', 
   assert.ok(animate.includes('prefers-reduced-motion: reduce'));
   assert.ok(animate.includes('if(!reduceMotion){'));
   assert.ok(animate.includes('office.renderer.render'));
+});
+
+
+test('light campus lighting preserves visible grayscale detail instead of washing buildings out', () => {
+  const match = html.match(/function officeThemePalette\\(theme\\)\\{[\\s\\S]*?\\n\\}/);
+  assert.ok(match, 'officeThemePalette must exist');
+  const context = {};
+  vm.runInNewContext(match[0] + ';globalThis.palette = officeThemePalette;', context);
+  const light = context.palette('light');
+  assert.ok(light.hemiIntensity <= 0.9, 'light-theme hemisphere intensity should be restrained');
+  assert.ok(light.sunIntensity <= 1.0, 'light-theme sunlight should preserve material detail');
+  assert.ok(light.background <= 0xf0f0f0, 'light-theme background should not be near pure white');
+  assert.ok(light.floor < 0xe2e2e2, 'floor should retain contrast with white building surfaces');
 });
