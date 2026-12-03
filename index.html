@@ -1974,10 +1974,13 @@ function coreUpdateMissionStage(state,runId,stageId,status,detail='',now=Date.no
  return stage;
 }
 function coreMissionAcceptanceGate(acceptance,result){
- const assertions=(Array.isArray(acceptance)?acceptance:[]).filter(step=>
-  step&&typeof step==='object'&&!Array.isArray(step)&&
-  ['exists','text','count'].includes(step.expect)&&safeTestSelector(step.sel)
- );
+ const assertions=(Array.isArray(acceptance)?acceptance:[]).filter(step=>{
+  if(!step||typeof step!=='object'||Array.isArray(step)||!safeTestSelector(step.sel))return false;
+  if(step.expect==='exists')return true;
+  if(step.expect==='text')return typeof step.has==='string'&&step.has.trim().length>0&&step.has.length<=160;
+  if(step.expect==='count'){const minimum=Number(step.min);return Number.isInteger(minimum)&&minimum>=1&&minimum<=100}
+  return false;
+ });
  const total=Number(result&&result.total),passed=Number(result&&result.passed);
  const errors=Array.isArray(result&&result.errors)?result.errors.filter(Boolean):[];
  const reasons=[];
