@@ -152,3 +152,27 @@ test('Three.js CDN loading has one bounded deadline and always reaches the visua
   assert.match(fallbacks[0], /Three\.js/i);
   assert.match(html, /id="officeLoading"[^>]*role="status"[^>]*aria-live="polite"/);
 });
+
+
+test('shows an immediate 2D campus while the optional 3D renderer loads', () => {
+  assert.match(html, /function officeFallbackBuild\(reason='Mode visual alternatif aktif\\.',options=\{\}\)/);
+  assert.match(html, /const final=options\.final!==false/);
+  assert.match(html, /office\.started=final;office\.loading=!final/);
+  const start = html.indexOf('function officeInit(){');
+  const end = html.indexOf('\nfunction officeBuild(', start);
+  assert.ok(start >= 0 && end > start, 'officeInit must exist');
+  const source = html.slice(start, end);
+  assert.match(source, /officeFallbackBuild\('Menyiapkan tampilan 3D…',\{final:false\}\)/);
+  assert.doesNotMatch(source, /requestAnimationFrame/, 'loading a third-party renderer must not depend on a foreground animation frame');
+});
+
+test('background tabs can start the campus fallback without running the animation loop', () => {
+  const start = html.indexOf('function officeVisibility(){');
+  const end = html.indexOf('\n', start);
+  assert.ok(start >= 0 && end > start, 'officeVisibility must exist');
+  const source = html.slice(start, end);
+  const initAt = source.indexOf('officeInit()');
+  const hiddenAt = source.indexOf('document.hidden');
+  assert.ok(initAt >= 0 && hiddenAt > initAt, 'initialize before the hidden-document animation guard');
+  assert.match(source, /if\(document\.hidden\)/);
+});
