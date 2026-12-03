@@ -148,6 +148,7 @@ test('shares active objective and agent capabilities through one core context', 
 
 test('records decisions and refuses to resolve an approval more than once', () => {
   const { core } = makeCore();
+  core.beginTask({ goal: 'Prepare a database migration', agents: ['builder'] });
   const approval = core.requestApproval({
     agent: 'builder',
     action: 'database_write',
@@ -207,4 +208,28 @@ test('checks syntax of the full inline Cakra application script', () => {
     () => new vm.Script(scripts[0][1], { filename: 'index.html:inline-script' }),
     'the inline application script must parse without syntax errors',
   );
+});
+
+test('allows each specialist to write its own private memory without granting it to other agents', () => {
+  const { core } = makeCore();
+  for (const agent of ['architect', 'builder', 'tester', 'guardian', 'release', 'report']) {
+    assert.equal(core.authorize({ agent, action: 'memory_write', scope: 'agent memory' }).decision, 'allow');
+  }
+  assert.equal(core.authorize({ agent: 'outsider', action: 'memory_write' }).decision, 'deny');
+});
+
+test('expires pending and approved permissions when their originating task ends', () => {
+  const { core } = makeCore();
+  const task = core.beginTask({ goal: 'Release a production build', agents: ['release'] });
+  const request = core.authorize({ agent: 'release', action: 'deploy', scope: 'production' });
+  core.resolveApproval(request.approvalId, 'approved');
+  core.finishTask(task.id, { status: 'completed' });
+
+  assert.equal(core.snapshot().approvals[0].status, 'expired');
+  assert.equal(core.authorize({
+    agent: 'release',
+    action: 'deploy',
+    scope: 'production',
+    taskId: task.id,
+  }).decision, 'deny');
 });
