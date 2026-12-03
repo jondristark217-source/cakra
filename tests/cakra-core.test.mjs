@@ -90,6 +90,8 @@ function loadCore() {
     'coreUpdateDelegationTask',
     'coreDefaultDelegationPlan',
     'extractDelegationPlan',
+    'safeTestSelector',
+    'extractTestSpec',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -390,4 +392,16 @@ test('architect delegation block is parsed and malformed plans fall back to a sa
   assert.ok(fallback.some(task => task.agent === 'builder'));
   assert.ok(fallback.some(task => task.agent === 'tester'));
   assert.ok(fallback.some(task => task.agent === 'guardian'));
+});
+
+
+test('acceptance test parsing stops cleanly before the delegation JSON block', () => {
+  const core = loadCore();
+  const output = '<<<TESTS>>>[ {"expect":"exists","sel":"[data-testid=app]"} ]<<<ENDTESTS>>>\n' +
+    '<<<DELEGATION>>>[{"id":"build-app","agent":"builder","task":"Implement the approved application shell."}]<<<ENDDELEGATION>>>';
+  const tests = core.extractTestSpec(output);
+  const plan = core.extractDelegationPlan(output);
+  assert.equal(tests.length, 1);
+  assert.equal(tests[0].expect, 'exists');
+  assert.equal(plan.length, 1);
 });
