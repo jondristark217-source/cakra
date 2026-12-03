@@ -224,3 +224,15 @@ test('starts the 3D loader without waiting for a foreground animation frame', ()
   assert.equal(context.office.loading, true);
   assert.equal(context.loadedSources.length, 3, 'all fallback CDN sources should be available immediately');
 });
+
+
+test('fallback hides the loading layer and renders above the empty canvas', () => {
+  const start = html.indexOf('function officeFallbackBuild(');
+  const end = html.indexOf('\nfunction officeHasWebGL(', start);
+  assert.ok(start >= 0 && end > start, 'fallback renderer must exist');
+  const source = html.slice(start, end);
+  const hide = source.indexOf("$('officeLoading')?.classList.add('hidden')");
+  const svg = source.indexOf("document.createElementNS");
+  assert.ok(hide >= 0 && svg > hide, 'hide the spinner before optional SVG work');
+  assert.match(source, /z-index:2/);
+});
