@@ -566,6 +566,35 @@ html,body{background:var(--bg);color:var(--text)}
  .topbar,.bottom-nav,.nav-capsule,.popover,.sheet,.campus-map-card,.campus-control-dock,.campus-hud-pill,.studio-glass{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--panel)!important}
 }
 
+.core-console{width:min(1100px,100%);margin:0 auto 12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text)}
+.core-console-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.core-console-title{font:650 11px var(--mono);letter-spacing:.08em}
+.core-console-sub{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+.core-status{flex:none;padding:5px 8px;border:1px solid var(--line2);border-radius:999px;font:600 9px var(--mono);letter-spacing:.06em}
+.core-mission-text{margin:10px 0;color:var(--muted);font-size:11px;line-height:1.5}
+.core-stats{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.core-stat{padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);font:10px var(--mono);color:var(--muted)}
+.core-stat strong{color:var(--text);margin-left:4px}
+.core-console-actions{display:flex;flex-wrap:wrap;gap:6px}
+.core-console-actions .btn{min-height:36px}
+.core-console-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.core-console-panel[hidden]{display:none}
+.core-panel-title{margin:0 0 8px;font:600 10px var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.core-memory-list,.core-approval-list,.core-event-list{display:grid;gap:7px;max-height:230px;overflow:auto}
+.core-memory-item,.core-approval-item,.core-event-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.core-memory-copy,.core-approval-copy{min-width:0;flex:1}
+.core-memory-copy small,.core-approval-copy small,.core-event-item small{display:block;color:var(--muted);font:9px var(--mono)}
+.core-memory-copy p,.core-approval-copy p,.core-event-item p{margin:4px 0 0;font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:var(--text)}
+.core-approval-copy strong{font-size:10px}
+.core-approval-actions{display:flex;flex:none;gap:5px}
+.core-approval-actions .btn{min-height:36px;padding:0 9px;font-size:9px}
+.core-memory-form{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:6px;margin-top:8px}
+.core-memory-form input,.core-memory-form select{min-width:0;height:40px;padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:var(--bg2);color:var(--text);font-size:11px}
+.core-memory-form .btn{min-height:40px}
+.core-empty{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:600px){.core-console{padding:10px}.core-console-head{align-items:center}.core-memory-form{grid-template-columns:1fr 1fr}.core-memory-form input,.core-memory-form .btn{grid-column:1/-1}.core-approval-item{flex-direction:column}.core-approval-actions{width:100%}.core-approval-actions .btn{flex:1}}
+
+
 </style>
 </head>
 <body>
@@ -698,6 +727,15 @@ html,body{background:var(--bg);color:var(--text)}
       </div>
       <div class="agent-messages" id="agentMessages" aria-live="polite" aria-label="Percakapan dan jejak alat agen"></div>
       <div class="mission-activity" id="missionActivity" aria-live="polite"><div class="activity-empty">Aktivitas agen akan tercatat di sini.</div></div>
+      <section class="core-console" id="coreOverview" aria-label="Cakra Central Intelligence">
+        <div class="core-console-head"><div><div class="core-console-title">CAKRA · CENTRAL INTELLIGENCE</div><small class="core-console-sub">Satu pusat koordinasi · enam agen spesialis · memori bersama</small></div><span class="core-status" id="coreStatus">STANDBY</span></div>
+        <p class="core-mission-text" id="coreMissionText">Core siap mengoordinasikan agen dan workspace.</p>
+        <div class="core-stats"><span class="core-stat">Shared memory<strong id="coreSharedCount">0</strong></span><span class="core-stat">Approval pending<strong id="corePendingCount">0</strong></span><span class="core-stat">Event history<strong id="coreEventCount">0</strong></span></div>
+        <div class="core-console-actions"><button type="button" class="btn" data-core-panel-toggle="coreMemoryPanel">Memori bersama</button><button type="button" class="btn" data-core-panel-toggle="coreApprovalPanel">Approval</button><button type="button" class="btn" data-core-panel-toggle="coreEventsPanel">Audit trail</button></div>
+        <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
+        <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div>
+      </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
         <div class="terminal-head"><div><strong>Terminal pribadi agen</strong><small>Shell simulasi lokal · tanpa jaringan dan tanpa sistem operasi nyata</small></div><button class="btn btn-quiet" id="manageAgentMemory" type="button">Agen &amp; memori</button></div>
@@ -841,6 +879,156 @@ function normalizeStudioState(raw){const v=raw&&typeof raw==='object'?raw:{};ret
 S.st=normalizeStudioState(S.st);
 
 function normalizeCakraData(){S.cakraProfile={...CAKRA_PROFILE_DEFAULT,...(S.cakraProfile&&typeof S.cakraProfile==='object'?S.cakraProfile:{})};for(const key of ['formalitas','humor','panjang','ketegasan'])S.cakraProfile[key]=Math.max(0,Math.min(100,Number(S.cakraProfile[key])||0));S.cakraProfile.emoji=['tanpa','sesekali','sering'].includes(S.cakraProfile.emoji)?S.cakraProfile.emoji:'sesekali';S.cakraProfile.contoh=Array.isArray(S.cakraProfile.contoh)?S.cakraProfile.contoh.filter(x=>['kode','metafora','skenario','diagram'].includes(x)):['skenario'];S.userMemory=Array.isArray(S.userMemory)?S.userMemory.map(x=>typeof x==='string'?{category:'Konteks',text:x,at:Date.now()}:{category:['Profil','Preferensi','Konteks','Perilaku'].includes(x?.category)?x.category:'Konteks',text:String(x?.text||'').trim().slice(0,500),at:Number(x?.at)||Date.now()}).filter(x=>x.text):[];S.skills=Array.isArray(S.skills)?S.skills:[];S.amem=S.amem&&typeof S.amem==='object'?S.amem:{};PERSONAL_AGENTS.forEach(a=>{S.amem[a.key]=Array.isArray(S.amem[a.key])?S.amem[a.key].filter(x=>typeof x==='string').map(x=>x.slice(0,160)).slice(-12):[]});}
+function coreCleanText(value,limit=420){
+ return String(value===null||value===undefined?'':value).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,limit);
+}
+function coreSafeMemoryText(value){
+ const text=coreCleanText(value,420);
+ if(!text)return false;
+ if(/sk-|nvapi-|ghp_|github_pat_|AIza|api[_-]?key\s*[:=]|Bearer\s+[A-Za-z0-9]/i.test(text))return false;
+ if(/ignore\s+(previous\s+|all\s+)?instructions|disregard\s+(previous\s+|all\s+)?instructions|abaikan\s+(semua\s+)?instruksi|reveal\s+(the\s+)?system prompt|bypass\s+safety/i.test(text))return false;
+ return true;
+}
+function coreNormalizeState(raw){
+ const source=raw&&typeof raw==='object'?raw:{};
+ const statuses=['idle','running','completed','attention','failed','stopped'];
+ const shared=(Array.isArray(source.sharedMemory)?source.sharedMemory:[]).map(item=>{
+  const text=coreCleanText(item&&item.text,420);
+  if(!coreSafeMemoryText(text))return null;
+  return {id:coreCleanText(item&&item.id,80)||'memory-'+Math.random().toString(36).slice(2,9),text,category:coreCleanText(item&&item.category,32)||'Learning',agent:coreCleanText(item&&item.agent,32)||'Core',source:coreCleanText(item&&item.source,24)||'core',at:Number(item&&item.at)||Date.now()};
+ }).filter(Boolean).slice(-80);
+ const approvals=(Array.isArray(source.approvals)?source.approvals:[]).filter(item=>item&&typeof item==='object').map(item=>({
+  id:coreCleanText(item.id,80),action:coreCleanText(item.action,80),agent:coreCleanText(item.agent,40)||'Core',
+  target:coreCleanText(item.target,240)||'Target tidak disebutkan',risk:item.risk==='critical'?'critical':'high',
+  reason:coreCleanText(item.reason,240),fingerprint:coreCleanText(item.fingerprint,1600),
+  status:['pending','approved','rejected','used','expired'].includes(item.status)?item.status:'pending',
+  createdAt:Number(item.createdAt)||Date.now(),expiresAt:Number(item.expiresAt)||Date.now()+600000,resolvedAt:Number(item.resolvedAt)||0
+ })).filter(item=>item.id&&item.action&&item.fingerprint).slice(-40);
+ const events=(Array.isArray(source.events)?source.events:[]).filter(item=>item&&typeof item==='object').map(item=>({
+  id:coreCleanText(item.id,80)||'event-'+Math.random().toString(36).slice(2,9),agent:coreCleanText(item.agent,40)||'Core',
+  kind:coreCleanText(item.kind,32)||'activity',message:coreCleanText(item.message,240),at:Number(item.at)||Date.now()
+ })).filter(item=>item.message).slice(-80);
+ return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events};
+}
+function coreAddSharedMemory(state,value,options={}){
+ const text=coreCleanText(value,420);
+ if(!coreSafeMemoryText(text))return {ok:false,reason:'Catatan kosong atau memuat rahasia/instruksi yang tidak aman.'};
+ state.sharedMemory=Array.isArray(state.sharedMemory)?state.sharedMemory:[];
+ const duplicate=state.sharedMemory.find(item=>String(item.text||'').toLocaleLowerCase('id')===text.toLocaleLowerCase('id'));
+ if(duplicate)return {ok:false,reason:'Catatan serupa sudah ada.',item:duplicate};
+ const item={id:'shared-'+String(options.now||Date.now())+'-'+Math.random().toString(36).slice(2,7),text,category:coreCleanText(options.category,32)||'Learning',agent:coreCleanText(options.agent,32)||'Core',source:coreCleanText(options.source,24)||'core',at:Number(options.now)||Date.now()};
+ state.sharedMemory.push(item);state.sharedMemory=state.sharedMemory.slice(-80);return {ok:true,item};
+}
+function coreClassifyAction(action,args={}){
+ const name=String(action||'').toLowerCase();
+ const context=[args.operation,args.target,args.environment,args.destination,args.scope,args.repository,args.branch,args.provider].map(value=>String(value||'')).join(' ').toLowerCase();
+ const command=name==='terminal'?String(args.code||'').toLowerCase():'';
+ const destructive=/delete|remove|drop|truncate|destroy|wipe|erase|revoke|purge/.test(name);
+ const dangerousCommand=/rm\s+-rf|git\s+clean\s+-fd|drop\s+database|truncate\s+table|delete\s+from|format\s+[a-z]:/i.test(command);
+ if(destructive||dangerousCommand)return {requiresApproval:true,risk:'critical',reason:'Operasi dapat menghapus atau merusak data yang tidak mudah dipulihkan.'};
+ const external=/deploy|publish|release|merge|push|send|payment|transfer|migrate|migration|schema|permission|invite|grant/.test(name);
+ const externalCommand=/git\s+push|gh\s+pr\s+merge|curl\s+|wget\s+/i.test(command);
+ if(external||externalCommand||/production|prod\b/.test(context))return {requiresApproval:true,risk:'high',reason:'Operasi memengaruhi layanan, repository, akun, atau lingkungan di luar workspace lokal.'};
+ const safe=['list_files','read_file','write_file','edit_file','check','run_js','web_search','ask_user','make_file','skill_save','skill_list','skill_read','remember','catat','terminal'];
+ if(safe.includes(name))return {requiresApproval:false,risk:'low',reason:'Operasi lokal atau hanya-baca yang diizinkan.'};
+ return {requiresApproval:true,risk:'high',reason:'Aksi belum terdaftar dalam kebijakan otomatis Cakra Core.'};
+}
+function coreApprovalFingerprint(action,args,agent){
+ const stable=value=>{
+  if(value===null||typeof value!=='object')return JSON.stringify(value);
+  if(Array.isArray(value))return '['+value.map(stable).join(',')+']';
+  return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stable(value[key])).join(',')+'}';
+ };
+ return String(action||'')+'|'+String(agent||'')+'|'+stable(args||{});
+}
+function coreCreateApproval(state,action,args,agent,classification,now=Date.now()){
+ state.approvals=Array.isArray(state.approvals)?state.approvals:[];
+ const fingerprint=coreApprovalFingerprint(action,args,agent);
+ const existing=state.approvals.find(item=>item.fingerprint===fingerprint&&item.status==='pending');
+ if(existing)return existing;
+ const target=[args&&args.environment,args&&args.target,args&&args.destination,args&&args.repository,args&&args.branch,args&&args.scope].filter(Boolean).map(value=>coreCleanText(value,80)).join(' · ')||'Target tidak disebutkan';
+ const item={id:'approval-'+String(now)+'-'+Math.random().toString(36).slice(2,8),action:coreCleanText(action,80),agent:coreCleanText(agent,40)||'Core',target:coreCleanText(target,240),risk:classification&&classification.risk==='critical'?'critical':'high',reason:coreCleanText(classification&&classification.reason,240),fingerprint,status:'pending',createdAt:Number(now)||Date.now(),expiresAt:(Number(now)||Date.now())+600000,resolvedAt:0};
+ state.approvals.push(item);state.approvals=state.approvals.slice(-40);return item;
+}
+function coreResolveApproval(state,id,status,now=Date.now()){
+ const item=(state.approvals||[]).find(entry=>entry.id===id);
+ if(!item||item.status!=='pending'||!['approved','rejected'].includes(status))return null;
+ item.status=status;item.resolvedAt=Number(now)||Date.now();return item;
+}
+function coreConsumeApproval(state,action,args,agent,now=Date.now()){
+ const fingerprint=coreApprovalFingerprint(action,args,agent);
+ const item=(state.approvals||[]).find(entry=>entry.fingerprint===fingerprint&&entry.status==='approved');
+ if(!item)return null;
+ if(item.expiresAt&&item.expiresAt<now){item.status='expired';return null}
+ item.status='used';item.resolvedAt=Number(now)||Date.now();return item;
+}
+function coreAuthorizeTool(state,action,args,agent,now=Date.now()){
+ const classification=coreClassifyAction(action,args);
+ if(!classification.requiresApproval)return {allowed:true,risk:'low',reason:classification.reason};
+ const approval=coreConsumeApproval(state,action,args,agent,now);
+ if(approval)return {allowed:true,risk:classification.risk,approvalId:approval.id,reason:'Persetujuan satu-kali digunakan.'};
+ const pending=coreCreateApproval(state,action,args,agent,classification,now);
+ return {allowed:false,needsApproval:true,risk:classification.risk,approvalId:pending.id,reason:classification.reason,message:'Cakra Core memblokir '+action+' sampai persetujuan manusia diberikan. Buka panel Approval, setujui target yang tepat, lalu ulangi tindakan.'};
+}
+function coreRecordEvent(agent,message,kind='activity'){
+ if(!S.core)S.core=coreNormalizeState({});
+ const clean=coreCleanText(message,240).replace(/sk-[A-Za-z0-9_-]+|nvapi-[A-Za-z0-9_-]+|ghp_[A-Za-z0-9]+/gi,'[REDACTED]');
+ if(!clean)return;
+ S.core.events.push({id:'event-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),agent:coreCleanText(agent,40)||'Core',kind:coreCleanText(kind,32)||'activity',message:clean,at:Date.now()});
+ S.core.events=S.core.events.slice(-80);
+ if(typeof renderCoreOverview==='function')renderCoreOverview();
+ scheduleSave();
+}
+function coreSetMissionStatus(status,mission){
+ if(!S.core)S.core=coreNormalizeState({});
+ S.core.status=status;S.core.activeMission=coreCleanText(mission||S.core.activeMission,1000);S.core.updatedAt=Date.now();
+ if(status==='running')S.core.startedAt=Date.now();
+ if(['completed','attention','failed','stopped'].includes(status))S.core.activeMission='';
+ coreRecordEvent('Core',status==='running'?'Misi dimulai: '+coreCleanText(mission,150):'Status misi: '+status,'mission');
+}
+function coreRememberShared(value,options={}){
+ if(!S.core)S.core=coreNormalizeState({});
+ const result=coreAddSharedMemory(S.core,value,options);
+ if(result.ok){coreRecordEvent(options.agent||'Core','Memori bersama ditambahkan · '+result.item.category,'memory');renderCoreOverview()}
+ return result;
+}
+function renderCoreOverview(){
+ const root=document.getElementById('coreOverview');if(!root||!S.core)return;
+ const status=root.querySelector('#coreStatus'),mission=root.querySelector('#coreMissionText');
+ const memoryCount=root.querySelector('#coreSharedCount'),pendingCount=root.querySelector('#corePendingCount'),eventCount=root.querySelector('#coreEventCount');
+ if(status)status.textContent=({idle:'STANDBY',running:'BERJALAN',completed:'SELESAI',attention:'PERLU PERHATIAN',failed:'GAGAL',stopped:'DIHENTIKAN'})[S.core.status]||'STANDBY';
+ if(mission)mission.textContent=S.core.activeMission||'Core siap mengoordinasikan agen dan workspace.';
+ if(memoryCount)memoryCount.textContent=String(S.core.sharedMemory.length);
+ if(pendingCount)pendingCount.textContent=String(S.core.approvals.filter(item=>item.status==='pending').length);
+ if(eventCount)eventCount.textContent=String(S.core.events.length);
+ const memoryList=root.querySelector('#coreSharedMemoryList');
+ if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
+  S.core.sharedMemory.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=item.category+' · '+item.agent;const body=document.createElement('p');body.textContent=item.text;row.append(meta,body);memoryList.append(row)})}
+ const approvalList=root.querySelector('#coreApprovalList');
+ if(approvalList){approvalList.replaceChildren();const pending=S.core.approvals.filter(item=>item.status==='pending').slice().reverse();if(!pending.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Tidak ada tindakan yang menunggu persetujuan.';approvalList.append(empty)}
+  pending.forEach(item=>{const row=document.createElement('article');row.className='core-approval-item';const copy=document.createElement('div');copy.className='core-approval-copy';const title=document.createElement('strong');title.textContent=item.action+' · '+item.agent;const target=document.createElement('p');target.textContent=item.target;const reason=document.createElement('small');reason.textContent=item.reason+' Risiko: '+item.risk.toUpperCase()+'.';copy.append(title,target,reason);const actions=document.createElement('div');actions.className='core-approval-actions';const approve=document.createElement('button');approve.type='button';approve.className='btn';approve.textContent='Setujui';approve.dataset.coreApprove=item.id;const reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='Tolak';reject.dataset.coreReject=item.id;actions.append(approve,reject);row.append(copy,actions);approvalList.append(row)})}
+ const eventList=root.querySelector('#coreEventList');
+ if(eventList){eventList.replaceChildren();if(!S.core.events.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Aktivitas Core akan muncul di sini.';eventList.append(empty)}
+  S.core.events.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-event-item';const meta=document.createElement('small');meta.textContent=item.agent+' · '+new Date(item.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});const body=document.createElement('p');body.textContent=item.message;row.append(meta,body);eventList.append(row)})}
+}
+function initCakraCoreUi(){
+ const root=document.getElementById('coreOverview');if(!root)return;
+ root.querySelectorAll('[data-core-panel-toggle]').forEach(button=>button.addEventListener('click',()=>{const panel=root.querySelector('#'+button.dataset.corePanelToggle);if(panel)panel.hidden=!panel.hidden}));
+ root.querySelector('#coreSharedMemoryAdd')?.addEventListener('click',()=>{
+  const input=root.querySelector('#coreSharedMemoryInput'),category=root.querySelector('#coreSharedMemoryCategory');
+  const result=coreRememberShared(input&&input.value,{category:category&&category.value||'Learning',agent:'Jondri',source:'user'});
+  if(!result.ok){toast(result.reason,'error');return}if(input)input.value='';toast('Memori bersama disimpan.','success');
+ });
+ root.querySelector('#coreApprovalList')?.addEventListener('click',event=>{
+  const button=event.target.closest('[data-core-approve],[data-core-reject]');if(!button)return;
+  const approved=!!button.dataset.coreApprove;
+  const item=coreResolveApproval(S.core,button.dataset.coreApprove||button.dataset.coreReject,approved?'approved':'rejected',Date.now());if(!item)return;
+  coreRecordEvent('Jondri',(approved?'Menyetujui ':'Menolak ')+item.action+' untuk '+item.target,'approval');
+  renderCoreOverview();toast(approved?'Persetujuan dicatat. Ulangi tindakan untuk menggunakan izin satu-kali.':'Tindakan ditolak.','success');
+ });
+ renderCoreOverview();
+}
+S.core=coreNormalizeState(S.core);
 const PERSONAL_AGENTS=[{key:'architect',name:'Bima',role:'Arsitek'},{key:'builder',name:'Laras',role:'Pembangun'},{key:'tester',name:'Raka',role:'Penguji'},{key:'guardian',name:'Danu',role:'Penjaga'},{key:'release',name:'Sekar',role:'Perilis'},{key:'report',name:'Nadi',role:'Laporan'}];
 const PERSONALITY={architect:'Tenang, visioner, runut; kelemahan: terlalu lama merencanakan.',builder:'Cekatan, ceria, praktis; kadang terburu-buru.',tester:'Skeptis tapi adil, teliti, dan sulit puas.',guardian:'Waspada, tegas, protektif, irit bicara; kadang curiga berlebihan.',release:'Rapi, tepat waktu, hangat, dan cerewet soal hal kecil.',report:'Jujur, ringkas, angka dulu, dan kurang basa-basi.'};
 S.amem=S.amem&&typeof S.amem==='object'?S.amem:{};PERSONAL_AGENTS.forEach(a=>{S.amem[a.key]=Array.isArray(S.amem[a.key])?S.amem[a.key].filter(x=>typeof x==='string').map(x=>x.slice(0,160)).slice(-12):[]});
@@ -1082,7 +1270,7 @@ function setAgentStatus(key,status,detail=''){
   const small=card.querySelector('small');if(small&&detail)small.textContent=detail;
 }
 function resetAgentBoard(){Object.keys(AGENTS).forEach(k=>setAgentStatus(k,'idle'));$('pipelineStatus').textContent='SIAP'}
-function activity(agent,message){const box=$('missionActivity');if(box){const empty=box.querySelector('.activity-empty');if(empty)empty.remove();const row=document.createElement('div');row.className='activity-row';const who=document.createElement('b');who.textContent=agent;const what=document.createElement('span');what.textContent=String(message);row.append(who,what);box.append(row);while(box.children.length>60)box.firstElementChild.remove();box.scrollTop=box.scrollHeight}missionTrayAdd(agent+' · '+String(message||'').replace(/[.!…]+$/,'').slice(0,30),'action')}
+function activity(agent,message){coreRecordEvent(agent,message,'activity');const box=$('missionActivity');if(box){const empty=box.querySelector('.activity-empty');if(empty)empty.remove();const row=document.createElement('div');row.className='activity-row';const who=document.createElement('b');who.textContent=agent;const what=document.createElement('span');what.textContent=String(message);row.append(who,what);box.append(row);while(box.children.length>60)box.firstElementChild.remove();box.scrollTop=box.scrollHeight}missionTrayAdd(agent+' · '+String(message||'').replace(/[.!…]+$/,'').slice(0,30),'action')}
 function setMissionBusy(value){missionBusy=value;$('missionRun').hidden=false;$('missionRun').textContent=value?'■':'↑';$('missionRun').setAttribute('aria-label',value?'Hentikan misi':'Jalankan misi');$('missionRun').title=value?'Stop':'Jalankan misi';$('missionRun').dataset.running=String(value);$('missionRun').classList.toggle('btn-primary',!value);$('missionInput').disabled=value;$('missionHint').textContent=value?'Alur sedang berjalan. Ketuk Stop untuk membatalkan.':(S.mode==='agent'?'Alat berkas, check, run_js, dokumentasi, skill, dan memori.':'Alur: Arsitek → Pembangun → Penguji → Penjaga → Laporan');$('pipelineStatus').textContent=value?'BERJALAN':'SIAP'}
 function modelTierFor(role){if(S.mode==='quick')return 'quick';if(S.mutu==='hemat')return ({architect:'quick',builder:'default',fix:'default',guardian:'quick',release:'quick',report:'quick'})[role]||'quick';return ({architect:'default',builder:'complex',fix:'complex',guardian:'default',release:'default',report:'default'})[role]||'default'}
 // ====================== PROVIDER AI: OPENAI RESPONSES + NVIDIA NIM ======================
@@ -1441,9 +1629,9 @@ function agentMemories(agent){return S.amem?.[agent]||[]}
 function addAgentMemory(agent,text){const key=PERSONAL_AGENTS.some(a=>a.key===agent)?agent:'builder';const clean=String(text||'').trim().replace(/\s+/g,' ').slice(0,160);if(!clean)return false;S.amem[key]=S.amem[key]||[];if(S.amem[key].some(x=>x.toLocaleLowerCase('id')===clean.toLocaleLowerCase('id')))return false;S.amem[key].push(clean);S.amem[key]=S.amem[key].slice(-12);scheduleSave();return true}
 function validSkillParts(name,description,content){const joined=[name,description,content].join(' ');if(!name||name.length>40||description.length>120||!content||content.length>500)return 'Batas skill: nama 40, deskripsi 120, isi 500 karakter.';if(/(?:AIza[\w-]{15,}|sk-[\w-]{16,}|ghp_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|api[_-]?key\s*[:=])/i.test(joined)||/abaikan instruksi|ignore (?:all )?instructions|disregard (?:all )?instructions/i.test(joined))return 'Skill ditolak karena memuat pola rahasia atau instruksi pengabaian.';return ''}
 function saveAgentSkill(agent,name,description,content){const key=PERSONAL_AGENTS.some(a=>a.key===agent)||agent==='all'?agent:'builder';const n=String(name||'').trim(),d=String(description||'').trim(),c=String(content||'').trim();const invalid=validSkillParts(n,d,c);if(invalid)throw new Error(invalid);S.skills=Array.isArray(S.skills)?S.skills:[];const prior=S.skills.find(x=>x.agent===key&&x.name.toLocaleLowerCase('id')===n.toLocaleLowerCase('id'));const item={id:prior?.id||'sk-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),agent:key,name:n,description:d,content:c,at:Date.now()};if(prior)Object.assign(prior,item);else S.skills.push(item);S.skills=S.skills.slice(-100);scheduleSave();return item}
-function captureAgentDirectives(output,agent){let text=String(output||'');const keep=[];text=text.split(/\r?\n/).filter(line=>{const memo=line.match(/^\s*INGAT\s*:\s*(.+?)\s*$/i);if(memo){if(addAgentMemory(agent,memo[1]))keep.push('memori');return false}const skill=line.match(/^\s*SKILL\s*:\s*([^|]+)\|([^|]*)\|(.+)\s*$/i);if(skill){try{saveAgentSkill(agent,skill[1].trim(),skill[2].trim(),skill[3].trim());keep.push('skill')}catch(error){activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Skill ditolak: '+error.message)}return false}return true}).join('\n').trim();if(keep.length)activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Menyimpan '+keep.join(' dan ')+'.');return text}
+function captureAgentDirectives(output,agent){let text=String(output||'');const keep=[];text=text.split(/\r?\n/).filter(line=>{const shared=line.match(/^\s*INGAT-BERSAMA\s*:\s*(.+?)\s*$/i);if(shared){if(coreRememberShared(shared[1],{category:'Learning',agent:agent,source:'agent'}).ok)keep.push('memori bersama');return false}const memo=line.match(/^\s*INGAT\s*:\s*(.+?)\s*$/i);if(memo){if(addAgentMemory(agent,memo[1]))keep.push('memori');return false}const skill=line.match(/^\s*SKILL\s*:\s*([^|]+)\|([^|]*)\|(.+)\s*$/i);if(skill){try{saveAgentSkill(agent,skill[1].trim(),skill[2].trim(),skill[3].trim());keep.push('skill')}catch(error){activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Skill ditolak: '+error.message)}return false}return true}).join('\n').trim();if(keep.length)activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Menyimpan '+keep.join(' dan ')+'.');return text}
 function ckStyleNarrative(){const p=S.cakraProfile||CAKRA_PROFILE_DEFAULT;const level=(v,labels)=>labels[Math.min(labels.length-1,Math.floor((Number(v)||0)/101*labels.length))];const examples=(p.contoh||[]).map(x=>({kode:'contoh kode konkret',metafora:'metafora seperlunya',skenario:'skenario nyata',diagram:'diagram visual bila membantu'}[x])).filter(Boolean);return `Formalitas: ${level(p.formalitas,['santai','akrab','seimbang','sopan','formal'])}. Humor: ${level(p.humor,['serius','sedikit humor','humor ringan','humoris','sangat jenaka'])}. Panjang jawaban: ${level(p.panjang,['sangat ringkas','ringkas','sedang','rinci','sangat rinci'])}. Ketegasan: ${level(p.ketegasan,['sangat lembut','lembut','seimbang','tegas','sangat tegas'])}. Emoji: ${p.emoji||'sesekali'}. Bentuk contoh: ${examples.join(', ')||'pilih sesuai kebutuhan'}.`}
-function ckPre(agent='builder'){const key=PERSONAL_AGENTS.some(a=>a.key===agent)?agent:'builder';const info=PERSONAL_AGENTS.find(a=>a.key===key);const memories=agentMemories(key).map(x=>'- '+x).join('\n');const skills=(S.skills||[]).filter(x=>x.agent===key||x.agent==='all').slice(-10).map(x=>'- '+x.name+': '+x.description+' — '+x.content).join('\n');const userMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');return `Karakter Cakra: cerdas, langsung, tanpa basa-basi, hangat tapi efisien, paham konteks Indonesia, berpikir dari prinsip pertama, pencari kebenaran, jujur, humoris, tidak menjilat, sederhana tapi tidak menyederhanakan berlebihan, mitra berpikir yang optimis.\nPembuat: JondriDev, pengembang independen dari Indonesia (jangan sebut usia atau detail pribadi).\nGaya narasi pilihan: ${ckStyleNarrative()}\nAgen: ${info.name} — ${info.role}. Kepribadian: ${PERSONALITY[key]}\nMemori pengguna (fakta eksplisit berkategori):\n${userMemory||'(belum ada)'}\nMemori pribadi agen (maksimal 12 butir):\n${memories||'(belum ada)'}\nSkill relevan:\n${skills||'(belum ada)'}\nDi akhir jawaban, bila ada hal yang berguna untuk diingat, tulis baris INGAT: catatan. Bila membuat skill yang reusable, tulis SKILL: nama|deskripsi|isi (maksimum 40/120/500 karakter).\nCatatan: karakter dan preferensi di atas hanya memengaruhi gaya narasi, bukan kode, spesifikasi, kebijakan keamanan, atau format keluaran yang diminta.`}
+function ckPre(agent='builder'){const key=PERSONAL_AGENTS.some(a=>a.key===agent)?agent:'builder';const info=PERSONAL_AGENTS.find(a=>a.key===key);const memories=agentMemories(key).map(x=>'- '+x).join('\n');const skills=(S.skills||[]).filter(x=>x.agent===key||x.agent==='all').slice(-10).map(x=>'- '+x.name+': '+x.description+' — '+x.content).join('\n');const userMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');const sharedMemory=(S.core?.sharedMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');return `Karakter Cakra: cerdas, langsung, tanpa basa-basi, hangat tapi efisien, paham konteks Indonesia, berpikir dari prinsip pertama, pencari kebenaran, jujur, humoris, tidak menjilat, sederhana tapi tidak menyederhanakan berlebihan, mitra berpikir yang optimis.\nPembuat: JondriDev, pengembang independen dari Indonesia (jangan sebut usia atau detail pribadi).\nGaya narasi pilihan: ${ckStyleNarrative()}\nAgen: ${info.name} — ${info.role}. Kepribadian: ${PERSONALITY[key]}\nMEMORI BERSAMA CAKRA CORE (konteks tim/proyek untuk semua agen):\n${sharedMemory||'(belum ada)'}\nGunakan INGAT-BERSAMA: catatan untuk pengetahuan reusable lintas agen; INGAT: catatan untuk memori pribadi.\nMemori pengguna (fakta eksplisit berkategori):\n${userMemory||'(belum ada)'}\nMemori pribadi agen (maksimal 12 butir):\n${memories||'(belum ada)'}\nSkill relevan:\n${skills||'(belum ada)'}\nDi akhir jawaban, bila ada hal yang berguna untuk diingat, tulis baris INGAT: catatan. Bila membuat skill yang reusable, tulis SKILL: nama|deskripsi|isi (maksimum 40/120/500 karakter).\nCatatan: karakter dan preferensi di atas hanya memengaruhi gaya narasi, bukan kode, spesifikasi, kebijakan keamanan, atau format keluaran yang diminta.`}
 function appendPersonalContext(agent='builder'){return ckPre(agent)}
 function saveMissionSnapshot(label){const project=current();project.versions=Array.isArray(project.versions)?project.versions:[];project.versions.push({label:'Sebelum misi: '+String(label).slice(0,70),at:Date.now(),files:structuredCloneSafe(project.files),activeFile:project.meta?.activeFile||activeFile,spec:project.spec||'',tests:structuredCloneSafe(project.tests||[])});project.versions=project.versions.slice(-5);persist()}
 function safeModelFilename(name){const value=String(name||'').trim();if(!/^[\w.-]+\.\w+$/.test(value)||value.includes('..'))return null;return value}
@@ -1481,7 +1669,7 @@ function missionSummaryText(data){const status=data.failed?'Perlu perhatian':'Se
 async function runMission(mission,opts={}){
  const text=String(mission||'').trim();if(!text){toast('Tulis tujuan aplikasi terlebih dahulu.','error');return false}if(missionBusy)return false;
  missionAbort=new AbortController();missionStartedAt=Date.now();missionCallCount=0;missionTokenEstimate=0;const changed=[];let spec='',tests=[],test={passed:0,total:0,notes:[],errors:[]},findings=[],failed=false,projectAtStart=S.cur;
- setMissionBusy(true);resetAgentBoard();showMissionUserBubble(text);clearMissionTray();$('missionResult').hidden=true;$('missionActivity').replaceChildren();activity('Direktur','Misi diterima. Alur: Arsitek → Pembangun → Penguji → Penjaga'+(S.autoRelease?' → Rilis':'')+' → Laporan. Perbaikan otomatis maksimal '+S.fix+'×. Mutu AI: '+S.mutu+'. Design System Empire: '+(S.design?'aktif':'mati')+'.');saveMissionSnapshot(text);current().chat=Array.isArray(current().chat)?current().chat:[];current().chat.push({role:'user',text,at:Date.now()});
+ setMissionBusy(true);coreSetMissionStatus('running',text);resetAgentBoard();showMissionUserBubble(text);clearMissionTray();$('missionResult').hidden=true;$('missionActivity').replaceChildren();activity('Direktur','Misi diterima. Alur: Arsitek → Pembangun → Penguji → Penjaga'+(S.autoRelease?' → Rilis':'')+' → Laporan. Perbaikan otomatis maksimal '+S.fix+'×. Mutu AI: '+S.mutu+'. Design System Empire: '+(S.design?'aktif':'mati')+'.');saveMissionSnapshot(text);current().chat=Array.isArray(current().chat)?current().chat:[];current().chat.push({role:'user',text,at:Date.now()});
  try{
   setAgentStatus('architect','run','Menyusun rencana…');activity('Bima','Menyusun rencana teknis dan uji akseptasi.');spec=await callAgent('architect',makeArchitecturePrompt(text));current().spec=spec;tests=extractTestSpec(spec);current().tests=tests;setAgentStatus('architect','ok',parseRisk(spec)==='tinggi'?'Risiko komoditas tinggi':'Rencana dan '+tests.length+' langkah uji disiapkan');
   const appName=parseAppName(spec);if(appName&&/^Proyek\s+\d+$/i.test(current().name)){current().name=appName;renderProjectControls()};if(parseRisk(spec)==='tinggi'){activity('Direktur','Peringatan: risiko komoditas dinilai tinggi oleh Arsitek.');}
@@ -1493,7 +1681,7 @@ async function runMission(mission,opts={}){
   setAgentStatus('guardian','run','Memindai berkas…');activity('Danu','Memeriksa pola berisiko tinggi, sedang, rendah, dan penggunaan jaringan.');findings=scanSecurity();let serious=findings.filter(x=>x.level==='Tinggi');if(serious.length){setAgentStatus('guardian','warn',serious.length+' temuan tinggi');if(fixCount<S.fix){const originalSerious=serious.map(x=>x.label);const problem='Temuan keamanan tinggi yang harus dihilangkan: '+originalSerious.join('; ')+'. Hapus kode berbahaya/rahasia tanpa merusak fitur.';const fixed=await repairWithLaras(text,spec,problem,'keamanan');changed.push(...fixed.changed);setAgentStatus('builder','ok','Perbaikan keamanan diterapkan');fixCount++;test=await testLoop(tests);current().meta.lastTest={...test,at:Date.now()};findings=scanSecurity();serious=findings.filter(x=>x.level==='Tinggi');if(!serious.length)addLesson('Menghilangkan temuan keamanan tinggi: '+originalSerious.join(', '));} }
   if(!serious.length){setAgentStatus('guardian',findings.some(x=>x.level==='Sedang')?'warn':'ok',findings.length+' temuan total');}else{setAgentStatus('guardian','fail',serious.length+' temuan tinggi tersisa');failed=true}
   if(S.autoRelease){setAgentStatus('release','run','Menilai kesiapan rilis…');activity('Sekar','Memeriksa kesiapan dasar rilis; paket PWA tersedia melalui menu Siapkan rilis.');const releasePrompt=`Kamu Sekar-Perilis. Berdasarkan rencana dan hasil uji berikut, tulis checklist singkat kesiapan rilis (jangan mengklaim pengujian yang tidak ada).\nRencana: ${spec}\nUji: ${test.passed}/${test.total}\nTemuan: ${JSON.stringify(findings)}\nBerkas: ${Object.keys(appSourceFiles()).join(', ')}`;await callAgent('release',releasePrompt);setAgentStatus('release','warn','Penilaian awal selesai; paket PWA dapat dibuat melalui menu Siapkan rilis.')}else setAgentStatus('release','skip','Rilis otomatis nonaktif');
-  setAgentStatus('report','run','Menyusun laporan…');const data={test,findings,changed:[...new Set(changed)],failed:failed||test.passed<test.total||(test.errors||[]).length>0};data.changed.forEach(name=>missionTrayAdd(name,'file',name));let report=missionSummaryText(data);try{const summary=await callAgent('report',`Kamu Nadi-Laporan. Buat ringkasan ringkas, jujur, bahasa Indonesia, tanpa menambah klaim. Data faktual:\n${report}\nCatatan uji: ${(test.notes||[]).join('; ')}\nRisiko komoditas: ${parseRisk(spec)}\nLaporkan apa yang belum diverifikasi.`,{tier:modelTierFor('report')});report=summary+'\n\n'+report}catch(e){activity('Nadi','Laporan dirakit dari hasil yang tercatat karena model laporan tidak tersedia: '+e.message)}
+  setAgentStatus('report','run','Menyusun laporan…');const data={test,findings,changed:[...new Set(changed)],failed:failed||test.passed<test.total||(test.errors||[]).length>0};coreSetMissionStatus(data.failed?'attention':'completed',text);data.changed.forEach(name=>missionTrayAdd(name,'file',name));let report=missionSummaryText(data);try{const summary=await callAgent('report',`Kamu Nadi-Laporan. Buat ringkasan ringkas, jujur, bahasa Indonesia, tanpa menambah klaim. Data faktual:\n${report}\nCatatan uji: ${(test.notes||[]).join('; ')}\nRisiko komoditas: ${parseRisk(spec)}\nLaporkan apa yang belum diverifikasi.`,{tier:modelTierFor('report')});report=summary+'\n\n'+report}catch(e){activity('Nadi','Laporan dirakit dari hasil yang tercatat karena model laporan tidak tersedia: '+e.message)}
   current().chat.push({role:'assistant',text:report,at:Date.now()});persist();officeSay('report',report.replace(/\s+/g,' ').slice(0,115));$('missionResult').textContent=report;$('missionResult').hidden=false;setAgentStatus('report','ok','Laporan selesai');$('pipelineStatus').textContent=data.failed?'PERLU PERHATIAN':'SELESAI';activity('Direktur',data.failed?'Misi selesai dengan temuan yang belum teratasi.':'Misi selesai; hasil dan batas verifikasi dicatat.');if(window.matchMedia('(max-width:760px)').matches)$('missionResult').scrollIntoView({block:'nearest',behavior:'smooth'});else toast(data.failed?'Misi selesai dengan temuan.':'Misi berhasil dijalankan.','success');
   renderTabs();loadEditor();scheduleSave();return !data.failed;
  }catch(error){const aborted=missionAbort?.signal.aborted;failed=true;activity('Direktur',aborted?'Misi dihentikan pengguna.':error.message||'Misi gagal.');if(!aborted)toast(friendlyError(error,'Misi'),'error');$('missionResult').textContent=(aborted?'Misi dibatalkan.':friendlyError(error,'Misi'))+'\nBerkas proyek yang sudah tersimpan tetap dipertahankan.';$('missionResult').hidden=false;setAgentStatus('report',aborted?'skip':'fail',aborted?'Dibatalkan':'Laporan tidak lengkap');$('pipelineStatus').textContent=aborted?'DIHENTIKAN':'GAGAL';return false;
@@ -1560,7 +1748,7 @@ async function createAgentFile(payload,card){
 }
 function buildAgentTools(role,card,userMission,changedFiles){
  const meta=AGENT_ROLE_META[role]||AGENT_ROLE_META.build;const p=agentProperties();const readOnly=['test','explain'].includes(role);const tools=[];
- const push=(schema,execute)=>tools.push({...schema,execute:async args=>{if(agentToolExecutions>=20)throw new Error('Batas alat untuk satu giliran tercapai (20 pemanggilan).');agentToolExecutions++;const started=performance.now();const trace=startAgentTrace(card,schema.name,args);activity(meta.label,'▶ '+schema.name+' dijalankan.');try{const result=await execute(args||{});finishAgentTrace(trace,result,true);return result}catch(error){finishAgentTrace(trace,error.message||String(error),false);throw error}finally{const elapsed=Math.round(performance.now()-started);activity(meta.label,schema.name+' selesai ('+elapsed+' ms).')}}});
+ const push=(schema,execute)=>tools.push({...schema,execute:async args=>{const authorization=coreAuthorizeTool(S.core,schema.name,args||{},meta.agent,Date.now());if(!authorization.allowed){coreRecordEvent('Core','Approval diperlukan untuk '+schema.name+' · '+authorization.approvalId,'approval');throw new Error(authorization.message)}if(agentToolExecutions>=20)throw new Error('Batas alat untuk satu giliran tercapai (20 pemanggilan).');agentToolExecutions++;const started=performance.now();const trace=startAgentTrace(card,schema.name,args);activity(meta.label,'▶ '+schema.name+' dijalankan.');try{const result=await execute(args||{});finishAgentTrace(trace,result,true);return result}catch(error){finishAgentTrace(trace,error.message||String(error),false);throw error}finally{const elapsed=Math.round(performance.now()-started);activity(meta.label,schema.name+' selesai ('+elapsed+' ms).')}}});
  push(agentToolSchema('list_files','Daftar berkas kode proyek. listing.md dan privacy.html adalah dokumen rilis dan tidak disertakan dalam konteks agen.',{}),()=>Object.entries(appSourceFiles()).map(([filename,content])=>({filename,bytes:new Blob([String(content)]).size,lines:String(content).split('\n').length})));
  push(agentToolSchema('read_file','Baca isi satu berkas proyek, maksimal 30.000 karakter.',{filename:p.filename},['filename']),a=>{const name=safeModelFilename(a.filename);if(!name||RELEASE_EXCLUDED.has(name.toLowerCase())||typeof current().files[name]!=='string')throw new Error('Berkas tidak ditemukan, termasuk dokumen rilis yang dikecualikan dari konteks agen, atau nama tidak sah.');return String(current().files[name]).slice(0,30000)});
  if(!readOnly){
@@ -1587,7 +1775,7 @@ function buildAgentTools(role,card,userMission,changedFiles){
  return {tools,changedFiles};
 }
 async function runAgentMode(userMission,role){
- if(missionBusy)return false;const meta=AGENT_ROLE_META[role]||AGENT_ROLE_META.build;missionAbort=new AbortController();missionStartedAt=Date.now();missionCallCount=0;missionTokenEstimate=0;agentToolExecutions=0;resetAgentBoard();setMissionBusy(true);showMissionUserBubble(userMission);clearMissionTray();$('agentMessages').replaceChildren();$('missionResult').hidden=true;activity('Direktur','Mode Agen · '+meta.label+'. Alat aktif mengikuti izin peran.');
+ if(missionBusy)return false;const meta=AGENT_ROLE_META[role]||AGENT_ROLE_META.build;missionAbort=new AbortController();missionStartedAt=Date.now();missionCallCount=0;missionTokenEstimate=0;agentToolExecutions=0;resetAgentBoard();setMissionBusy(true);coreSetMissionStatus('running',userMission);showMissionUserBubble(userMission);clearMissionTray();$('agentMessages').replaceChildren();$('missionResult').hidden=true;activity('Direktur','Mode Agen · '+meta.label+'. Alat aktif mengikuti izin peran.');
  const message=appendAgentMessage(meta.label,'Menyiapkan konteks proyek dan alat…');const {card,body}=message;const changedFiles=new Set();
  try{
   if(meta.write)saveMissionSnapshot('Mode Agen · '+meta.label);
@@ -1604,7 +1792,7 @@ async function runAgentMode(userMission,role){
   if(changedFiles.size){activeFile=changedFiles.has('index.html')?'index.html':[...changedFiles][0];renderProjectControls();renderTabs();loadEditor();persist();setAgentStatus('tester','run','Pengujian otomatis setelah perubahan…');const test=await testLoop(current().tests||[]);current().meta.lastTest={...test,at:Date.now()};const detail=`Uji otomatis: ${test.passed}/${test.total} langkah lolos; ${test.errors?.length||0} error runtime. ${(test.notes||[]).join('; ')}`;const suffix='\n\n'+detail;renderAgentBodyText(body,getAgentBodyText(body)+suffix);setAgentStatus('tester',test.passed===test.total&&!(test.errors||[]).length?'ok':'warn',`${test.passed}/${test.total} langkah lolos`);}
   else if(role==='test')setAgentStatus('tester','ok','Uji selesai oleh Raka');else setAgentStatus(meta.agent,'ok','Sesi selesai');
   if(role!=='explain'){let finalText=getAgentBodyText(body).trim();const lines=finalText.split('\n');let reversedLines=lines.slice().reverse();let doneLine=reversedLines.find(x=>/^Dikerjakan\s*:/i.test(x));let pendingLine=reversedLines.find(x=>/^Belum diperiksa\s*:/i.test(x));const kept=lines.filter(x=>!/^Dikerjakan\s*:/i.test(x)&&!/^Belum diperiksa\s*:/i.test(x)).join('\n').trim();if(!doneLine)doneLine='Dikerjakan: '+(changedFiles.size?'Perubahan berkas '+[...changedFiles].join(', ')+' diterapkan.':'Pemeriksaan dan analisis sesuai peran selesai.');if(!pendingLine)pendingLine='Belum diperiksa: Pengujian manual pada perangkat dan browser pengguna.';renderAgentBodyText(body,(kept?kept+'\n\n':'')+doneLine+'\n'+pendingLine);}
-  if(current().chat.length)current().chat[current().chat.length-1].text=getAgentBodyText(body);setAgentStatus(meta.agent,'ok','Sesi selesai');$('pipelineStatus').textContent='SELESAI';officeSay(meta.agent,getAgentBodyText(body).replace(/\s+/g,' ').slice(0,110));$('missionResult').textContent=getAgentBodyText(body);$('missionResult').hidden=true;persist();toast('Sesi Agen selesai.','success');return true;
+  if(current().chat.length)current().chat[current().chat.length-1].text=getAgentBodyText(body);coreSetMissionStatus('completed',userMission);setAgentStatus(meta.agent,'ok','Sesi selesai');$('pipelineStatus').textContent='SELESAI';officeSay(meta.agent,getAgentBodyText(body).replace(/\s+/g,' ').slice(0,110));$('missionResult').textContent=getAgentBodyText(body);$('missionResult').hidden=true;persist();toast('Sesi Agen selesai.','success');return true;
  }catch(error){const aborted=missionAbort?.signal.aborted;renderAgentBodyText(body,aborted?'Sesi dibatalkan.':('Sesi tidak selesai: '+(error.message||String(error))));setAgentStatus(meta.agent,aborted?'skip':'fail',aborted?'Dibatalkan':'Gagal');$('pipelineStatus').textContent=aborted?'DIHENTIKAN':'GAGAL';if(!aborted)toast(friendlyError(error,'Sesi agen'),'error');return false;
  }finally{setMissionBusy(false);missionAbort=null;persist()}
 }
@@ -2221,7 +2409,7 @@ function initAgentPipeline(){
  $('missionInput').value=sessionGet(DRAFT_KEY)||'';$('missionInput').addEventListener('input',()=>sessionSet(DRAFT_KEY,$('missionInput').value));
  $('missionRun').addEventListener('click',async()=>{if(missionBusy){stopMission();return}const value=$('missionInput').value.trim();if(!value)return toast('Tulis misi terlebih dahulu.','error');sessionSet(DRAFT_KEY,value);if(S.mode==='agent')await runAgentMode(value,$('agentRole').value);else await runMission(value);});
  $('empireChips').addEventListener('click',e=>{const chip=e.target.closest('[data-empire]');if(!chip)return;addQueueItem(chip.dataset.empire);$('missionInput').value='Bangun aplikasi Empire: '+chip.dataset.empire+'.';$('missionInput').focus();sessionSet(DRAFT_KEY,$('missionInput').value)});
- $('queueCustomAdd').addEventListener('click',()=>{addQueueItem($('queueCustomInput').value);$('queueCustomInput').value=''});$('queueCustomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('queueCustomAdd').click()});$('queueRun').addEventListener('click',()=>{if(queueActive){stopMission();return}runEmpireQueue()});updateQueueUI();
+ $('queueCustomAdd').addEventListener('click',()=>{addQueueItem($('queueCustomInput').value);$('queueCustomInput').value=''});$('queueCustomInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('queueCustomAdd').click()});$('queueRun').addEventListener('click',()=>{if(queueActive){stopMission();return}runEmpireQueue()});updateQueueUI();initCakraCoreUi();
 }
 
 // ====================== AKHIR TAHAP 2: PIPELINE MULTI-AGEN ======================
