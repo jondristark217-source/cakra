@@ -94,7 +94,7 @@ test('project name is not duplicated in the compact header and remains renameabl
 
 
 test('non-Cakra JSON imports are rejected instead of replacing the workspace', () => {
-  const match = html.match(/function isCakraBackup\\(raw\\)\\{[\\s\\S]*?\\n\\}/);
+  const match = html.match(/function isCakraBackup\(raw\)\{[\s\S]*?\n\}/);
   assert.ok(match, 'isCakraBackup must validate backup structure before import');
   const context = {};
   vm.runInNewContext(match[0] + ';globalThis.validateBackup = isCakraBackup;', context);
@@ -114,7 +114,7 @@ test('non-Cakra JSON imports are rejected instead of replacing the workspace', (
 });
 
 test('project IDs inherited from Object.prototype cannot become the active project', () => {
-  const match = html.match(/function normalizeState\\(raw\\)\\{[^\\n]*\\}/);
+  const match = html.match(/function normalizeState\(raw\)\{[^\n]*\}/);
   assert.ok(match, 'normalizeState must exist');
   const context = {
     starter: { 'index.html': '<!doctype html>' },
