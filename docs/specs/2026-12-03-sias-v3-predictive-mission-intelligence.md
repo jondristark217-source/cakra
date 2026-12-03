@@ -1,7 +1,7 @@
 # SIAS v3 — Predictive Mission Intelligence
 
-**Status:** Implementation in progress  
-**Date:** 2026-12-03  
+**Status:** Implementation in progress
+**Date:** 2026-12-03
 **Target:** Cakra Core, standalone HTML/JavaScript application
 
 ## Goal
