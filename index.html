@@ -595,6 +595,32 @@ html,body{background:var(--bg);color:var(--text)}
 @media(max-width:600px){.core-console{padding:10px}.core-console-head{align-items:center}.core-memory-form{grid-template-columns:1fr 1fr}.core-memory-form input,.core-memory-form .btn{grid-column:1/-1}.core-approval-item{flex-direction:column}.core-approval-actions{width:100%}.core-approval-actions .btn{flex:1}}
 
 
+/* Cakra minimal interface — reveal detail only when requested. */
+.top-actions>*:not(#menuToggle){display:none!important}
+.top-actions{margin-left:auto}
+#officeLarge,#officeFullscreen{display:none!important}
+#office3d:not(.show-controls) .campus-overlay{display:none!important}
+#office3d.show-controls .campus-overlay{display:block}
+.office3d-actions #officeControlToggle,.office3d-actions #officeClose{min-height:32px;height:32px;padding:0 10px;font-size:10px}
+.studio-camera-nav{display:none!important}
+.mission-welcome{justify-self:center;width:max-content;max-width:92%;padding:8px 13px;border:1px solid var(--glass-02-border);border-radius:999px;background:var(--glass-02-bg);color:var(--text);font-size:12px;font-weight:600;letter-spacing:-.2px;text-align:center;backdrop-filter:blur(var(--glass-02-blur));-webkit-backdrop-filter:blur(var(--glass-02-blur));pointer-events:none}
+.menu-accordion{padding:0 2px 4px;border-bottom:1px solid var(--line)}
+.menu-accordion:last-child{border-bottom:0}
+.menu-accordion>summary{display:flex;align-items:center;min-height:42px;padding:8px;cursor:pointer;list-style:none;color:var(--muted);font:600 9px var(--mono);letter-spacing:1.1px;text-transform:uppercase}
+.menu-accordion>summary::-webkit-details-marker{display:none}
+.menu-accordion>summary::after{content:"+";margin-left:auto;color:var(--faint);font:15px var(--sans)}
+.menu-accordion[open]>summary::after{content:"−"}
+.menu-accordion-body{padding:1px 0 6px}
+.menu-accordion-body .menu-row{min-height:40px}
+#mainMenu .menu-sep{display:none}
+.nav-capsule{gap:4px}
+.nav-btn{min-width:104px;padding-inline:16px}
+#consoleDock.collapsed{max-height:39px}
+@media(max-width:720px){
+ .nav-btn{min-width:88px;padding-inline:12px}
+ .mission-welcome{font-size:11px;padding:7px 11px}
+ .menu-accordion>summary{min-height:40px}
+}
 </style>
 </head>
 <body>
@@ -618,7 +644,7 @@ html,body{background:var(--bg);color:var(--text)}
 <main class="workspace">
   <section class="panel mission-panel active" id="panel-mission" aria-label="Misi">
     <section class="office3d" id="office3d" aria-label="Kantor agen tiga dimensi">
-      <div class="office3d-head"><div><span class="section-kicker">CAKRA · RUANG KERJA</span><strong id="office3dCaption">Kantor para agen</strong></div><div class="office3d-actions"><button class="btn" id="officeLarge">Besar</button><button class="btn" id="officeFullscreen">Layar penuh</button><button class="btn btn-quiet" id="officeClose">Tutup</button></div></div>
+      <div class="office3d-head"><div><span class="section-kicker">CAKRA · RUANG KERJA</span><strong id="office3dCaption">Kantor para agen</strong></div><div class="office3d-actions"><button class="btn" id="officeLarge" aria-hidden="true" tabindex="-1">Besar</button><button class="btn" id="officeFullscreen" aria-hidden="true" tabindex="-1">Layar penuh</button><button class="btn" id="officeControlToggle" type="button" aria-expanded="false">Kontrol</button><button class="btn btn-quiet" id="officeClose">Tutup</button></div></div>
       <div class="office3d-stage" id="office3dStage">
         <canvas id="officeCanvas" aria-label="Visualisasi 3D Cakra Living Campus dengan enam agen utama dan empat distrik studio"></canvas>
         <div class="office3d-loading" id="officeLoading">Menyiapkan kampus 3D…</div>
@@ -689,6 +715,7 @@ html,body{background:var(--bg);color:var(--text)}
     </div>
 
     <div class="mission-overlay" id="missionOverlay" aria-label="Kontrol misi">
+      <div class="mission-welcome">Apa yang ingin kamu buat?</div>
       <div class="mission-user-bubble" id="missionUserBubble" hidden><span class="bubble-who">Kamu</span><span id="missionUserText"></span></div>
       <div class="mission-action-tray" id="missionActionTray" aria-label="Berkas dan aktivitas misi"></div>
       <div class="mission-queue-drawer" id="missionQueueDrawer">
@@ -783,12 +810,13 @@ html,body{background:var(--bg);color:var(--text)}
     <div class="editor-footer">
       <div class="save-state"><span class="save-dot"></span><span id="saveLabel">Tersimpan otomatis</span><span>·</span><span id="fileSize">0 B</span></div>
       <div class="footer-actions">
-        <button class="btn" id="scanBtn">Pindai</button><button class="btn" id="historyBtn">Riwayat</button><button class="btn" id="undoBtn">↶ Urungkan</button>
+        <button class="btn" id="scanBtn">Pindai</button><button class="btn" id="historyBtn">Riwayat</button><button class="btn" id="undoBtn">↶ Urungkan</button><button class="btn btn-primary" id="workspaceToPreview" type="button">Preview ↗</button>
       </div>
     </div>
   </section>
   <section class="panel preview-panel" id="panel-preview" aria-label="Preview aplikasi">
     <div class="preview-toolbar">
+      <button class="btn btn-quiet" id="previewToWorkspace" type="button">← Kembali ke editor</button>
       <div class="preview-status"><span class="status-dot" id="previewDot"></span><span id="previewStatus">Preview siap</span></div>
       <button class="btn" id="fixBtn" hidden>✦ Perbaiki dengan AI</button>
       <button class="btn" id="consoleToggle">Konsol <span id="consoleBadge">0</span></button>
@@ -797,7 +825,7 @@ html,body{background:var(--bg);color:var(--text)}
       <button class="icon-btn" id="reloadPreview" aria-label="Muat ulang preview" title="Muat ulang"><svg class="icon"><use href="#i-refresh"/></svg></button>
     </div>
     <div class="preview-stage"><iframe class="preview-frame phone" id="previewFrame" title="Preview aplikasi" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe></div>
-    <div class="console-dock" id="consoleDock">
+    <div class="console-dock collapsed" id="consoleDock">
       <div class="console-head"><span>KONSOL</span><span class="console-count" id="consoleCount">0 pesan</span><button class="btn btn-quiet" id="clearConsole">Bersihkan</button><button class="icon-btn" id="collapseConsole" aria-label="Lipat konsol" style="width:28px;height:28px"><svg class="icon"><use href="#i-chevron"/></svg></button></div>
       <div class="console-output" id="consoleOutput"><div class="console-line">Keluaran console.log, warning, dan error akan muncul di sini.</div></div>
       <form class="console-input-row" id="consoleForm"><span class="console-prompt">&gt;</span><input class="console-input" id="consoleInput" aria-label="Perintah JavaScript" placeholder="Jalankan JavaScript di preview…" autocomplete="off" spellcheck="false"><button class="icon-btn" type="submit" aria-label="Jalankan perintah" style="width:30px;height:30px"><svg class="icon"><use href="#i-play"/></svg></button></form>
@@ -806,37 +834,54 @@ html,body{background:var(--bg);color:var(--text)}
 </main>
 <nav class="bottom-nav" aria-label="Navigasi utama"><div class="nav-capsule">
   <button class="nav-btn active" data-panel="mission"><svg class="icon"><use href="#i-spark"/></svg>Misi</button>
-  <button class="nav-btn" data-panel="code"><svg class="icon"><use href="#i-code"/></svg>Kode</button>
-  <button class="nav-btn" data-panel="preview"><svg class="icon"><use href="#i-eye"/></svg>Preview<span class="nav-dot" id="previewUpdateDot"></span></button>
+  <button class="nav-btn" data-panel="code"><svg class="icon"><use href="#i-code"/></svg>Karya<span class="nav-dot" id="previewUpdateDot"></span></button>
   <button class="nav-btn" data-panel="studio"><svg class="icon"><use href="#i-spark"/></svg>Studio</button>
 </div></nav>
 <div class="popover" id="mainMenu" role="menu" aria-label="Menu Cakra">
-  <div class="menu-group menu-shortcuts"><div class="menu-label">Aplikasi</div>
-    <button class="menu-row" data-action="portfolio"><svg class="icon"><use href="#i-grid"/></svg>Portofolio</button>
-    <button class="menu-row" data-action="new-project"><svg class="icon"><use href="#i-plus"/></svg>Proyek baru</button>
-    <button class="menu-row" data-action="download-html"><svg class="icon"><use href="#i-download"/></svg>Unduh satu file HTML</button>
-  </div><div class="menu-sep"></div>
-  <div class="menu-group"><div class="menu-label">Pengerjaan</div>
-    <button class="menu-row" data-action="quality"><svg class="icon"><use href="#i-sliders"/></svg>Mutu AI<span class="menu-value" id="qualityValue">Standar</span></button>
-    <button class="menu-row" data-action="fixlimit"><svg class="icon"><use href="#i-wrench"/></svg>Perbaikan otomatis maks. N kali<span class="menu-value" id="fixValue">2×</span></button>
-    <label class="menu-row"><svg class="icon"><use href="#i-rocket"/></svg>Rilis otomatis<input class="toggle" id="autoReleaseToggle" type="checkbox" aria-label="Rilis otomatis"></label>
-    <label class="menu-row"><svg class="icon"><use href="#i-palette"/></svg>Design System Empire<input class="toggle" id="designToggle" type="checkbox" aria-label="Design System Empire"></label>
-    <button class="menu-row" data-action="memory"><svg class="icon"><use href="#i-brain"/></svg>Memori dan kepribadian Cakra<span class="menu-value">›</span></button>
-    <button class="menu-row" data-action="nim"><svg class="icon"><use href="#i-key"/></svg>AI &amp; Koneksi<span class="menu-value" id="nimValue">Belum diatur</span></button>
-    <button class="menu-row" data-action="theme"><svg class="icon"><use href="#i-moon"/></svg>Tema<span class="menu-value" id="themeValue">Otomatis</span></button>
-  </div><div class="menu-sep"></div>
-  <div class="menu-group"><div class="menu-label">Rilis</div>
-    <button class="menu-row" data-action="prepare-release"><svg class="icon"><use href="#i-check-circle"/></svg>Siapkan rilis<span class="menu-value">Checklist</span></button>
-    <button class="menu-row" data-action="zip"><svg class="icon"><use href="#i-package"/></svg>Paket web app (ZIP)<span class="menu-value">Unduh</span></button>
-  </div><div class="menu-sep"></div>
-  <div class="menu-group"><div class="menu-label">Data</div>
-    <button class="menu-row" data-action="backup"><svg class="icon"><use href="#i-download"/></svg>Ekspor backup</button>
-    <button class="menu-row" data-action="lessons"><svg class="icon"><use href="#i-book"/></svg>Pelajaran Cakra<span class="menu-value" id="lessonCount">0</span></button>
-    <button class="menu-row" data-action="agent-memory"><svg class="icon"><use href="#i-brain"/></svg>Agen dan memori pribadi<span class="menu-value">›</span></button>
-    <button class="menu-row" data-action="terminal"><svg class="icon"><use href="#i-code"/></svg>Terminal pribadi agen<span class="menu-value">›</span></button>
-    <button class="menu-row" data-action="import"><svg class="icon"><use href="#i-upload"/></svg>Impor berkas</button>
-  </div><div class="menu-sep"></div>
-  <div class="menu-group"><button class="menu-row" data-action="rename"><svg class="icon"><use href="#i-edit"/></svg>Ganti nama proyek</button><button class="menu-row" data-action="delete"><svg class="icon" style="color:var(--danger)"><use href="#i-trash"/></svg>Hapus proyek</button></div>
+  <details class="menu-group menu-accordion menu-shortcuts" open>
+    <summary class="menu-label">Proyek</summary>
+    <div class="menu-accordion-body">
+      <button class="menu-row" data-action="portfolio"><svg class="icon"><use href="#i-grid"/></svg>Portofolio</button>
+      <button class="menu-row" data-action="new-project"><svg class="icon"><use href="#i-plus"/></svg>Proyek baru</button>
+      <button class="menu-row" data-action="download-html"><svg class="icon"><use href="#i-download"/></svg>Unduh satu file HTML</button>
+    </div>
+  </details>
+  <details class="menu-group menu-accordion">
+    <summary class="menu-label">Pengaturan</summary>
+    <div class="menu-accordion-body">
+      <button class="menu-row" data-action="quality"><svg class="icon"><use href="#i-sliders"/></svg>Mutu AI<span class="menu-value" id="qualityValue">Standar</span></button>
+      <button class="menu-row" data-action="fixlimit"><svg class="icon"><use href="#i-wrench"/></svg>Perbaikan otomatis maks. N kali<span class="menu-value" id="fixValue">2×</span></button>
+      <label class="menu-row"><svg class="icon"><use href="#i-rocket"/></svg>Rilis otomatis<input class="toggle" id="autoReleaseToggle" type="checkbox" aria-label="Rilis otomatis"></label>
+      <label class="menu-row"><svg class="icon"><use href="#i-palette"/></svg>Design System Empire<input class="toggle" id="designToggle" type="checkbox" aria-label="Design System Empire"></label>
+      <button class="menu-row" data-action="memory"><svg class="icon"><use href="#i-brain"/></svg>Memori dan kepribadian Cakra<span class="menu-value">›</span></button>
+      <button class="menu-row" data-action="nim"><svg class="icon"><use href="#i-key"/></svg>AI &amp; Koneksi<span class="menu-value" id="nimValue">Belum diatur</span></button>
+      <button class="menu-row" data-action="theme"><svg class="icon"><use href="#i-moon"/></svg>Tema<span class="menu-value" id="themeValue">Otomatis</span></button>
+    </div>
+  </details>
+  <details class="menu-group menu-accordion">
+    <summary class="menu-label">Rilis</summary>
+    <div class="menu-accordion-body">
+      <button class="menu-row" data-action="prepare-release"><svg class="icon"><use href="#i-check-circle"/></svg>Siapkan rilis<span class="menu-value">Checklist</span></button>
+      <button class="menu-row" data-action="zip"><svg class="icon"><use href="#i-package"/></svg>Paket web app (ZIP)<span class="menu-value">Unduh</span></button>
+    </div>
+  </details>
+  <details class="menu-group menu-accordion">
+    <summary class="menu-label">Data &amp; agen</summary>
+    <div class="menu-accordion-body">
+      <button class="menu-row" data-action="backup"><svg class="icon"><use href="#i-download"/></svg>Ekspor backup</button>
+      <button class="menu-row" data-action="lessons"><svg class="icon"><use href="#i-book"/></svg>Pelajaran Cakra<span class="menu-value" id="lessonCount">0</span></button>
+      <button class="menu-row" data-action="agent-memory"><svg class="icon"><use href="#i-brain"/></svg>Agen dan memori pribadi<span class="menu-value">›</span></button>
+      <button class="menu-row" data-action="terminal"><svg class="icon"><use href="#i-code"/></svg>Terminal pribadi agen<span class="menu-value">›</span></button>
+      <button class="menu-row" data-action="import"><svg class="icon"><use href="#i-upload"/></svg>Impor berkas</button>
+    </div>
+  </details>
+  <details class="menu-group menu-accordion">
+    <summary class="menu-label">Lainnya</summary>
+    <div class="menu-accordion-body">
+      <button class="menu-row" data-action="rename"><svg class="icon"><use href="#i-edit"/></svg>Ganti nama proyek</button>
+      <button class="menu-row" data-action="delete"><svg class="icon" style="color:var(--danger)"><use href="#i-trash"/></svg>Hapus proyek</button>
+    </div>
+  </details>
 </div>
 <div class="overlay" id="sheetOverlay" role="presentation"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-head"><h2 id="sheetTitle">Pengaturan</h2><button class="icon-btn" id="sheetClose" aria-label="Tutup dialog"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="sheet-body" id="sheetBody"></div><div class="sheet-actions" id="sheetActions"><button class="btn" id="sheetCancel">Tutup</button><button class="btn btn-primary" id="sheetSave">Simpan</button></div></section></div>
 <div class="disclaimer" id="disclaimer"><span>Cakra berbasis AI dan bisa keliru. Selalu periksa informasi penting.</span><button class="icon-btn" id="dismissDisclaimer" aria-label="Tutup pemberitahuan" style="width:29px;height:29px"><svg class="icon"><use href="#i-close"/></svg></button></div>
@@ -1727,7 +1772,7 @@ function switchPanel(name){
  const officeNode=$('office3d');
  if(name==='studio')$('studioOfficeSlot').append(officeNode);
  else if(name==='mission'){if(officeNode.parentElement!==$('panel-mission'))$('panel-mission').insertBefore(officeNode,$('panel-mission').firstElementChild);officeFocus('office');}
- document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+name));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+name));const navPanel=name==='preview'?'code':name;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.panel===navPanel));
  if(name==='preview'){if(previewUpdated){$('previewUpdateDot').classList.remove('show');previewUpdated=false}if(!$('previewFrame').srcdoc)reloadPreview()}
  if(name==='code')$('codeInput').focus({preventScroll:true});
  if(name==='studio'){renderStudio();officeFocus(S.st.active==='lab'?'lab':S.st.active);}
@@ -3051,6 +3096,7 @@ function setupMissionMinimalUI(){
  const compose=document.querySelector('.mission-compose'),queue=$('queuePanel'),terminal=$('personalTerminal');
  if(compose)$('missionComposeSlot').append(compose);
  if(queue)$('missionQueueSlot').append(queue);
+ $('officeControlToggle').addEventListener('click',()=>{const open=$('office3d').classList.toggle('show-controls');$('officeControlToggle').setAttribute('aria-expanded',String(open));$('officeControlToggle').textContent=open?'Tutup kontrol':'Kontrol'});
  if(terminal)$('terminalSlot').append(terminal);
  $('missionQueueToggle').addEventListener('click',()=>{const drawer=$('missionQueueDrawer'),open=drawer.classList.toggle('open');$('missionQueueToggle').setAttribute('aria-expanded',String(open))});
  const shortcutActions=[...document.querySelectorAll('.menu-shortcuts [data-action]')];
@@ -3179,7 +3225,7 @@ function bindStudio(){document.querySelectorAll('[data-studio-tab]').forEach(b=>
 
 $('projectSelect').addEventListener('change',e=>{S.cur=e.target.value;activeFile=current().meta.activeFile&&current().files[current().meta.activeFile]?current().meta.activeFile:Object.keys(current().files)[0]||'index.html';undoStack=[];renderProjectControls();renderTabs();loadEditor();persist();reloadPreview()});
 $('projectName').addEventListener('change',e=>renameProject(e.target.value));$('projectName').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});$('newProjectBtn').addEventListener('click',createProject);$('portfolioBtn').addEventListener('click',showPortfolio);$('downloadBtn').addEventListener('click',downloadHTML);$('downloadMobileBtn').addEventListener('click',downloadHTML);
-$('menuToggle').addEventListener('click',()=>{const open=$('mainMenu').classList.toggle('open');$('menuToggle').setAttribute('aria-expanded',String(open))});document.addEventListener('click',e=>{if(!$('mainMenu').contains(e.target)&&!$('menuToggle').contains(e.target)){$('mainMenu').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false')}});
+$('menuToggle').addEventListener('click',()=>{const open=$('mainMenu').classList.toggle('open');$('menuToggle').setAttribute('aria-expanded',String(open))});$('workspaceToPreview').addEventListener('click',()=>switchPanel('preview'));$('previewToWorkspace').addEventListener('click',()=>switchPanel('code'));document.addEventListener('click',e=>{if(!$('mainMenu').contains(e.target)&&!$('menuToggle').contains(e.target)){$('mainMenu').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false')}});
 $('mainMenu').addEventListener('click',e=>{const row=e.target.closest('[data-action]');if(!row)return;const action=row.dataset.action;$('mainMenu').classList.remove('open');$('menuToggle').setAttribute('aria-expanded','false');if(action==='portfolio'){showPortfolio();return}if(action==='new-project'){createProject();return}if(action==='download-html'){downloadHTML();return}if(action==='terminal'){openPersonalTerminalSheet();return}if(action==='agent-memory'){showAgentMemoryManager(terminalAgent);return}if(action==='memory'){showCakraMemorySettings();return}if(['quality','fixlimit','theme','nim','lessons'].includes(action)){showPreferences(action);return}if(action==='backup'){exportBackup();return}if(action==='import'){$('importFile').click();return}if(action==='rename'){$('projectName').focus();$('projectName').select();return}if(action==='delete'){deleteProject();return}if(action==='prepare-release'){prepareRelease();return}if(action==='zip'){downloadReleaseZip();return}});
 $('autoReleaseToggle').addEventListener('change',e=>{S.autoRelease=e.target.checked;scheduleSave()});$('designToggle').addEventListener('change',e=>{S.design=e.target.checked;scheduleSave()});$('sheetClose').addEventListener('click',closeSheet);$('sheetCancel').addEventListener('click',closeSheet);$('sheetOverlay').addEventListener('click',e=>{if(e.target===$('sheetOverlay'))closeSheet()});$('sheetSave').addEventListener('click',()=>{const kind=$('sheetOverlay').dataset.kind;if(kind==='quality')S.mutu=$('sheetBody').querySelector('#mutuSelect').value;if(kind==='fixlimit')S.fix=Number($('sheetBody').querySelector('#fixSelect').value);if(kind==='theme'){S.theme=$('sheetBody').querySelector('#themeSelect').value;applyTheme()}if(kind==='nim'){saveNimSettingsFromSheet();return}renderProjectControls();persist();closeSheet()});
 $('importFile').addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];if(file)importFile(file);e.target.value=''});
