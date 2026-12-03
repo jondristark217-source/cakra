@@ -84,6 +84,11 @@ function loadCore() {
     'coreUpdateMissionStage',
     'coreFinishMissionRun',
     'coreInterruptActiveMission',
+    'coreUpdateDelegationTask',
+    'coreAttachDelegationPlan',
+    'coreParseDelegationBlock',
+    'coreDelegationWaves',
+    'coreNormalizeDelegationPlan',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -297,4 +302,124 @@ test('mission journal normalization bounds history and validates active pointers
   assert.equal(state.activeRunId, null);
   assert.equal(state.missionRuns[0].stages[0].attempts, 10);
   assert.equal(state.missionRuns[0].stages[1].status, 'pending');
+});
+
+
+const validDelegationPlan = {
+  tasks: [
+    { id: 'implement', agent: 'builder', title: 'Implement core flow', objective: 'Implement the primary user flow and core interactions.', dependsOn: [] },
+    { id: 'test-review', agent: 'tester', title: 'Review acceptance', objective: 'Review expected behavior and identify important edge cases.', dependsOn: ['implement'] },
+    { id: 'security-review', agent: 'guardian', title: 'Review security', objective: 'Review input handling, browser boundaries, and data exposure.', dependsOn: ['implement'] },
+  ],
+};
+
+test('delegation plan validates specialists and bounded task definitions', () => {
+  const core = loadCore();
+  const result = core.coreNormalizeDelegationPlan(validDelegationPlan);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.tasks.length, 3);
+  assert.equal(result.tasks[0].agent, 'builder');
+  assert.equal(result.tasks[1].dependsOn.join(','), 'implement');
+
+  const unknownAgent = core.coreNormalizeDelegationPlan({
+    tasks: [
+      ...validDelegationPlan.tasks.slice(0, 2),
+      { id: 'external', agent: 'web_search', title: 'Search', objective: 'Search outside the workspace.', dependsOn: [] },
+    ],
+  });
+  assert.equal(unknownAgent.ok, false);
+});
+
+test('delegation plan rejects duplicate IDs, missing dependencies, cycles, and oversized plans', () => {
+  const core = loadCore();
+  const duplicate = core.coreNormalizeDelegationPlan({
+    tasks: [
+      validDelegationPlan.tasks[0],
+      { ...validDelegationPlan.tasks[1], id: 'implement' },
+    ],
+  });
+  assert.equal(duplicate.ok, false);
+
+  const missing = core.coreNormalizeDelegationPlan({
+    tasks: [
+      validDelegationPlan.tasks[0],
+      { ...validDelegationPlan.tasks[1], dependsOn: ['does-not-exist'] },
+    ],
+  });
+  assert.equal(missing.ok, false);
+
+  const cycle = core.coreNormalizeDelegationPlan({
+    tasks: [
+      { id: 'build-a', agent: 'builder', title: 'Build A', objective: 'Build a bounded component.', dependsOn: ['test-a'] },
+      { id: 'test-a', agent: 'tester', title: 'Test A', objective: 'Review the component.', dependsOn: ['build-a'] },
+    ],
+  });
+  assert.equal(cycle.ok, false);
+
+  const oversized = core.coreNormalizeDelegationPlan({
+    tasks: Array.from({ length: 9 }, (_, index) => ({
+      id: 'task-' + index,
+      agent: index === 0 ? 'builder' : 'tester',
+      title: 'Task ' + index,
+      objective: 'Perform one bounded task.',
+      dependsOn: [],
+    })),
+  });
+  assert.equal(oversized.ok, false);
+});
+
+test('delegation waves honor dependencies, parallel limits, and serial file writers', () => {
+  const core = loadCore();
+  const result = core.coreNormalizeDelegationPlan(validDelegationPlan);
+  const waves = core.coreDelegationWaves(result.tasks, 2);
+
+  assert.equal(waves.ok, true);
+  assert.equal(waves.waves.length, 2);
+  assert.equal(waves.waves[0].join(','), 'implement');
+  assert.equal(waves.waves[1].join(','), 'test-review,security-review');
+
+  const twoBuilders = core.coreNormalizeDelegationPlan({
+    tasks: [
+      { id: 'build-a', agent: 'builder', title: 'Build A', objective: 'Implement A.', dependsOn: [] },
+      { id: 'build-b', agent: 'builder', title: 'Build B', objective: 'Implement B.', dependsOn: [] },
+    ],
+  });
+  assert.equal(twoBuilders.ok, true);
+  const builderWaves = core.coreDelegationWaves(twoBuilders.tasks, 2);
+  assert.equal(builderWaves.waves.length, 2);
+  assert.ok(builderWaves.waves.every(wave => wave.length === 1));
+});
+
+test('delegation block parser reads JSON without accepting unmarked prose', () => {
+  const core = loadCore();
+  const source = 'Plan\n<<<DELEGATION>>>\n' + JSON.stringify(validDelegationPlan) + '\n<<<ENDDELEGATION>>>\n';
+  const parsed = core.coreParseDelegationBlock(source);
+
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.tasks.length, 3);
+  assert.equal(core.coreParseDelegationBlock('just some prose').ok, false);
+});
+
+test('mission journal persists delegation tasks and sanitizes task outcomes', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Build delegated app', 'project-8', 8000);
+  const plan = core.coreNormalizeDelegationPlan(validDelegationPlan);
+
+  assert.equal(core.coreAttachDelegationPlan(state, run.id, plan, 8100), true);
+  assert.equal(run.delegation.tasks.length, 3);
+  const started = core.coreUpdateDelegationTask(state, run.id, 'implement', 'running', 'Builder started', 8200);
+  assert.equal(started.attempts, 1);
+  const completed = core.coreUpdateDelegationTask(
+    state, run.id, 'implement', 'completed',
+    'Changed files; bearer token Bearer abcdefghijklmnopqrstuvwxyz123456', 8300
+  );
+  assert.equal(completed.status, 'completed');
+  assert.doesNotMatch(completed.detail, /abcdefghijklmnopqrstuvwxyz123456/);
+  assert.equal(core.coreUpdateDelegationTask(state, run.id, 'unknown', 'running', '', 8400), null);
+
+  const restored = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.missionRuns[0].delegation.tasks.length, 3);
+  assert.equal(restored.missionRuns[0].delegation.tasks[0].status, 'completed');
 });
