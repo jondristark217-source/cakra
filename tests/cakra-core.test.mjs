@@ -1043,5 +1043,6 @@ test('SIAS v4 is wired into mission execution and a text-safe orchestration dash
   assert.match(html, /coreSiasOrchestrationSummary\(S\.core/);
   assert.match(html, /coreSiasOrchestrationAdvance\(S\.core,journalRun\.id/);
   assert.doesNotMatch(html, /const delegationWaves=coreDelegationWaves\(delegationPlan,2\)/);
-  assert.match(html, /orchestrationList[^;]*textContent/);
+  assert.match(html, /const orchestrationList=root\\.querySelector\\('#coreSiasOrchestrationList'\\)/);
+  assert.match(html, /orchestrationList\\.append\\(row\\)/);
 });
