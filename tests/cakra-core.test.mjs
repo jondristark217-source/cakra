@@ -501,7 +501,7 @@ test('SIAS optimizer cannot add agents, change task instructions, bypass depende
   assert.equal(state.sias.mode, 'bounded');
   assert.equal(core.coreSiasSafetyInvariant(state), true);
   assert.deepEqual(JSON.parse(JSON.stringify(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]))),
-    plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
+    JSON.parse(JSON.stringify(plan.map(task => [task.id, task.agent, task.task, task.dependsOn]))));
   assert.equal(result.plan[0].agent, 'builder');
   assert.equal(result.plan[result.plan.length - 1].agent, 'release');
 });
@@ -717,8 +717,8 @@ test('SIAS v2 uses verified handoff patterns only to rank independent tasks', ()
     'implement-core', 'review-security', 'review-acceptance', 'review-release',
   ]);
   assert.equal(core.coreValidateDelegationPlan(result.plan).length, 4);
-  assert.deepEqual(JSON.parse(JSON.stringify(result.plan.map(task => [task.id, task.agent, task.task, task.dependsOn]))),
-    plan.map(task => [task.id, task.agent, task.task, task.dependsOn]));
+  const taskShape = tasks => tasks.map(task => [task.id, task.agent, task.task, task.dependsOn]).sort((a, b) => a[0].localeCompare(b[0]));
+  assert.deepEqual(JSON.parse(JSON.stringify(taskShape(result.plan))), JSON.parse(JSON.stringify(taskShape(plan))));
   assert.match(core.coreSiasCollaborationLessons(state)[0], /builder.*guardian/);
 });
 
