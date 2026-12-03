@@ -903,7 +903,17 @@ test('SIAS v3 persists forecasts, calibrates only terminal evidence, and records
   core.coreSetDelegationPlan(state, stopped.id, plan, 4100);
   core.coreFinishMissionRun(state, stopped.id, 'stopped', 'User stopped the run', 4200);
   assert.equal(state.sias.forecastHistory.length, 1);
-  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  assert.equal(core.coreSiasSafetyInvariant(state), true, JSON.stringify({
+    collectiveValid: core.coreSiasCollectiveInvariant(state),
+    collectivePolicy: state.sias.collective,
+    runs: state.missionRuns.map(run => ({
+      id: run.id,
+      status: run.status,
+      teams: run.collaborationTeams,
+      expectedTeams: core.coreSiasCollectiveTeams(run.delegation),
+      tasks: run.delegation.map(task => ({ id: task.id, agent: task.agent, dependsOn: task.dependsOn, status: task.status }))
+    }))
+  }));
 });
 
 test('SIAS v3 sanitizes imported forecast snapshots and bounds its calibration history', () => {
@@ -1516,10 +1526,10 @@ test('SIAS v7 discovers bounded emergent teams only from cross-agent dependency 
   assert.equal(teams[0].handoffs[0].from, 'builder');
   assert.equal(teams[0].handoffs[0].to, 'tester');
   assert.equal(JSON.stringify(plan), original);
-  assert.deepEqual(core.coreSiasCollectiveTeams([
+  assert.equal(core.coreSiasCollectiveTeams([
     { id: 'bad id', agent: 'builder', dependsOn: [] },
     { id: 'test', agent: 'tester', dependsOn: ['bad id'] },
-  ]), []);
+  ]).length, 0);
 });
 
 test('SIAS v7 promotes collective patterns only after multi-project quality evidence', () => {
