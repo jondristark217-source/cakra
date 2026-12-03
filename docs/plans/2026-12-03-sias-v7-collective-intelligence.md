@@ -14,8 +14,8 @@
 - [x] Reuse existing terminal hand-off metrics to derive cross-project collaboration patterns.
 - [x] Add role-relevant collective context to agent prompts.
 - [x] Add a text-safe collective intelligence dashboard panel.
-- [ ] Verify GREEN through focused and full GitHub Actions validation.
-- [ ] Verify Pages deployment for the implementation commit.
+- [x] Verify GREEN through focused and full GitHub Actions validation.
+- [x] Verify Pages deployment for the implementation commit.
 
 ## Verification
 
