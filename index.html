@@ -1012,7 +1012,7 @@ function coreNormalizeDelegationPlan(raw){
   if(!/^[a-z0-9][a-z0-9-]{0,31}$/.test(id)||ids.has(id))return {ok:false,reason:'ID subtugas kosong, tidak sah, atau duplikat.',tasks:[],waves:[]};
   if(!allowed.includes(agent))return {ok:false,reason:'Role agen tidak diizinkan: '+coreCleanText(agent,32),tasks:[],waves:[]};
   const rawTaskText=String(item.title||'')+' '+String(item.objective||'');
-  if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt|bypass\s+safety/i.test(rawTaskText))return {ok:false,reason:'Subtugas memuat pola rahasia atau prompt override.',tasks:[],waves:[]};
+  if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_-]?key\\s*[:=]\\s*|Bearer\s+[A-Za-z0-9._-]{12,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt|bypass\s+safety/i.test(rawTaskText))return {ok:false,reason:'Subtugas memuat pola rahasia atau prompt override.',tasks:[],waves:[]};
   const title=coreCleanText(item.title,90),objective=coreCleanText(item.objective,700);
   if(!title||!objective)return {ok:false,reason:'Setiap subtugas wajib memiliki judul dan tujuan.',tasks:[],waves:[]};
   const dependencies=Array.isArray(item.dependsOn)?item.dependsOn:[];
