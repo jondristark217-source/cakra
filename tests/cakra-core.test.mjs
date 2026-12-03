@@ -144,6 +144,7 @@ function loadCore() {
     'coreSiasDeliberationEvaluate',
     'coreSiasDeliberationRecord',
     'coreSiasDeliberationInvariant',
+    'coreSiasDeliberationEmpty',
     'coreSiasDeliberationSummary',
     'coreSiasDeliberationContext',
     'coreSiasDeliberationPrompt',
