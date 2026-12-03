@@ -773,7 +773,7 @@ function coreSafeMemoryText(value){
  const text=coreCleanText(value,420);
  if(!text)return false;
  if(/sk-|nvapi-|ghp_|github_pat_|AIza|api[_-]?key\s*[:=]|Bearer\s+[A-Za-z0-9]/i.test(text))return false;
- if(/ignore\s+(all\s+)?instructions|disregard\s+(all\s+)?instructions|abaikan\s+(semua\s+)?instruksi|reveal\s+(the\s+)?system prompt|bypass\s+safety/i.test(text))return false;
+ if(/ignore\s+(previous\s+|all\s+)?instructions|disregard\s+(previous\s+|all\s+)?instructions|abaikan\s+(semua\s+)?instruksi|reveal\s+(the\s+)?system prompt|bypass\s+safety/i.test(text))return false;
  return true;
 }
 function coreNormalizeState(raw){
