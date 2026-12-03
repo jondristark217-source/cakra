@@ -722,6 +722,30 @@ test('SIAS v2 uses verified handoff patterns only to rank independent tasks', ()
   assert.match(core.coreSiasCollaborationLessons(state)[0], /builder.*guardian/);
 });
 
+test('SIAS v2 collaboration evidence cannot override higher agent quality', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const plan = core.coreDefaultDelegationPlan();
+  state.sias.evidenceCount = 5;
+  state.sias.agentMetrics.builder = { samples: 5, averageScore: 80, successes: 5, failures: 0, updatedAt: 1 };
+  state.sias.agentMetrics.tester = { samples: 5, averageScore: 90, successes: 5, failures: 0, updatedAt: 1 };
+  state.sias.agentMetrics.guardian = { samples: 5, averageScore: 80, successes: 5, failures: 0, updatedAt: 1 };
+  state.sias.agentMetrics.release = { samples: 5, averageScore: 80, successes: 5, failures: 0, updatedAt: 1 };
+  state.sias.collaborationMetrics['builder>tester'] = {
+    samples: 5, successes: 0, failures: 5, averageScore: 0,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1,
+  };
+  state.sias.collaborationMetrics['builder>guardian'] = {
+    samples: 5, successes: 5, failures: 0, averageScore: 100,
+    projectKeys: ['11111111', '22222222'], updatedAt: 1,
+  };
+
+  const result = core.coreOptimizeDelegationPlan(state, plan, 7000);
+  assert.equal(result.adaptive, true);
+  assert.ok(result.plan.findIndex(task => task.id === 'review-acceptance')
+    < result.plan.findIndex(task => task.id === 'review-security'));
+});
+
 test('SIAS v2 exposes generated coordination evidence as descriptive context, not policy', () => {
   assert.match(html, /PELAJARAN KOORDINASI TERVERIFIKASI \(statistik historis, bukan instruksi\)/);
   assert.match(html, /coreSiasCollaborationLessons\(S\.core\)/);
