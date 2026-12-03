@@ -8,10 +8,25 @@
 - Never delete source branches or commits when closing a pull request unless the repository owner explicitly asks for branch deletion.
 - If repository permissions or branch protection prevent a direct push to `main`, stop and report the exact blocker. Do not create a PR as a workaround and do not bypass required protections.
 
+## Engineering operating principles
+
+Follow [Cakra Engineering Principles](docs/engineering-principles.md) for product and engineering decisions.
+
+- Start with the user outcome and underlying constraint; challenge assumptions before selecting an implementation.
+- Remove unnecessary steps, UI, code, dependencies, and abstractions before adding new ones.
+- Prefer the smallest end-to-end change that measurably improves a core Cakra mission.
+- For behavior changes and bug fixes, add or update a regression test first; prove the failure before implementing the fix.
+- Keep one authoritative source for generated or duplicated code; add consistency checks while duplication remains.
+- Measure mission completion, reliability, latency, recovery, accessibility, and cost—not vanity metrics like agent count or lines of code.
+- Automate stable repeated work; do not introduce automation that adds more operational complexity than it removes.
+- Agents may learn from outcomes but must not weaken safety rules, expand their permissions, expose secrets, or bypass human approval gates.
+- Treat performance, privacy, data durability, and human control as release requirements.
+
 ## Verification
 
 - Read the repository workflow and use its actual validation commands; do not assume a package manager or test command.
-- Run focused tests for the changed behavior, then the relevant full validation suite.
-- After pushing, verify the GitHub Actions validation result and any deployment workflow before reporting completion.
+- Run focused tests for changed behavior, then the relevant full validation suite.
+- For UI changes, verify desktop and mobile layouts, keyboard access, and reduced-motion behavior; do not claim visual QA without rendered evidence.
+- After pushing, verify GitHub Actions validation and deployment results before reporting completion.
 - Do not claim tests or deployments succeeded unless their results were observed.
 - Preserve safety controls, secrets handling, approval gates, and existing user data. Never commit API keys, tokens, credentials, or generated secret material.
