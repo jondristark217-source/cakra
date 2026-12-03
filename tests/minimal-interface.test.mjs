@@ -66,7 +66,7 @@ test('HTML syntax highlighting never re-tokenizes its generated span markup', ()
   vm.runInNewContext(match[0] + ';globalThis.highlight = syntaxHTML;', context);
   const rendered = context.highlight('<!doctype html>\n<html lang="id" class="app">\n</html>', 'index.html');
   assert.match(rendered, /&lt;<span class="tok-tag">html<\/span>/);
-  assert.match(rendered, /<span class="tok-property">lang<\/span>=<span class="tok-string">"id"<\/span>/);
+  assert.match(rendered, /<span class="tok-property">lang<\/span>=<span class="tok-string">&quot;id&quot;<\/span>/);
   assert.doesNotMatch(rendered, /<span\s+<span/);
 });
 
