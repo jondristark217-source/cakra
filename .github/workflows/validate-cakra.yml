@@ -36,6 +36,9 @@ jobs:
       - name: Test Cakra Living Campus 3D behavior and performance guards
         run: node --test tests/office-campus.test.mjs
 
+      - name: Test SIAS Autonomous Quality Intelligence
+        run: node --test tests/sias-quality.test.mjs
+
       - name: Test Cakra Central Intelligence, shared memory, and approval policy
         run: node --test tests/cakra-core.test.mjs
 
