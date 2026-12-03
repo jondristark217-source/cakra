@@ -972,7 +972,7 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
  if(!run)return null;
- const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_-]?key\\s*[:=]\\s*|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
+ const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_-]?key\s*[:=]\s*|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
  if(Array.isArray(run.delegation?.tasks))run.delegation.tasks.forEach(task=>{if(task.status==='running'){task.status=status==='stopped'||status==='interrupted'?'skipped':'failed';task.finishedAt=at;task.detail=coreCleanText(status==='stopped'||status==='interrupted'?'Misi terhenti sebelum task selesai.':'Misi berakhir sebelum task selesai.',320)}});
  if(state.activeRunId===runId)state.activeRunId=null;
  state.status=status==='completed'?'completed':status==='failed'?'failed':status==='stopped'?'stopped':'attention';
