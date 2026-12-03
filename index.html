@@ -971,18 +971,19 @@ function createCakraCore(options={}){
  const state=options.state&&typeof options.state==='object'?options.state:normalizeCakraCoreState(null);
  const persist=typeof options.persist==='function'?options.persist:()=>{},now=typeof options.now==='function'?options.now:()=>Date.now(),idFactory=typeof options.idFactory==='function'?options.idFactory:()=>('ckcore-'+now().toString(36)+'-'+Math.random().toString(36).slice(2,8));
  const capabilities={
-  architect:['project_read','planning','web_search','skill_read'],
+  architect:['project_read','planning','memory_write','web_search','skill_read'],
   builder:['project_read','project_write','test','sandbox_exec','sandbox_terminal','memory_write','skill_write','skill_read','local_export','web_search'],
-  tester:['project_read','test','sandbox_exec','skill_read','web_search'],
-  guardian:['project_read','test','security_scan','skill_read','web_search'],
-  release:['project_read','test','release_prepare','skill_read','web_search'],
-  report:['project_read','report','skill_read']
+  tester:['project_read','test','sandbox_exec','memory_write','skill_read','web_search'],
+  guardian:['project_read','test','security_scan','memory_write','skill_read','web_search'],
+  release:['project_read','test','release_prepare','memory_write','skill_read','web_search'],
+  report:['project_read','report','memory_write','skill_read']
  };
  const forbidden=new Set(['secret_read','credential_export','unrestricted_shell','raw_database_admin','disable_security']);
  const approvalActions=new Set(['deploy','publish','merge','remote_delete','database_write','send_message','external_share','purchase','production_config_change']);
  const approvalRoles={deploy:['release'],publish:['release'],merge:['release'],remote_delete:['guardian'],database_write:['builder'],send_message:['builder'],external_share:['release','guardian'],purchase:['builder'],production_config_change:['release']};
  const policy={
   project_read:['architect','builder','tester','guardian','release','report'],project_write:['builder'],test:['builder','tester','guardian','release'],
+  memory_write:['architect','builder','tester','guardian','release','report'],
   sandbox_exec:['builder','tester'],sandbox_terminal:['builder'],memory_write:['builder'],skill_write:['builder'],skill_read:['architect','builder','tester','guardian','release','report'],
   local_export:['builder'],planning:['architect'],web_search:['architect','builder','tester','guardian','release','report'],
   security_scan:['guardian'],release_prepare:['release'],report:['report']
@@ -1004,7 +1005,7 @@ function createCakraCore(options={}){
  function finishTask(taskId,result={}){
   const task=taskById(taskId);if(!task)return null;task.status=['completed','attention','failed','cancelled'].includes(result.status)?result.status:'completed';
   task.summary=String(result.summary||'').slice(0,2400);task.changedFiles=Array.isArray(result.changedFiles)?[...new Set(result.changedFiles.map(x=>String(x).slice(0,100)))].slice(0,30):task.changedFiles;
-  task.completedAt=now();task.updatedAt=task.completedAt;if(state.activeTaskId===taskId)state.activeTaskId='';addEvent('task.'+task.status,task.summary||('Misi '+task.status),task.leadAgent,taskId);save();return task;
+  task.completedAt=now();task.updatedAt=task.completedAt;state.approvals.filter(x=>x.taskId===taskId&&['pending','approved'].includes(x.status)).forEach(x=>{x.status='expired';x.resolvedAt=task.completedAt;addEvent('approval.expired','Persetujuan kedaluwarsa karena misi sumber telah berakhir.',x.agent,taskId)});if(state.activeTaskId===taskId)state.activeTaskId='';addEvent('task.'+task.status,task.summary||('Misi '+task.status),task.leadAgent,taskId);save();return task;
  }
  function recordEvent(event={}){const item=addEvent(event.type||'activity',event.detail||'',event.agent||'core',event.taskId||state.activeTaskId);save();return item}
  function requestApproval(input={}){
@@ -1015,7 +1016,7 @@ function createCakraCore(options={}){
   state.approvals.push(item);state.approvals=state.approvals.slice(-50);addEvent('approval.requested',agent+' meminta izin '+action+' pada '+(scope||'cakupan tidak disebutkan'),agent,taskId);save();return item;
  }
  function resolveApproval(id,decision){
-  const item=state.approvals.find(x=>x.id===id);if(!item)throw new Error('Permintaan persetujuan tidak ditemukan.');if(item.status!=='pending')throw new Error('Persetujuan ini sudah diproses.');
+  const item=state.approvals.find(x=>x.id===id);if(!item)throw new Error('Permintaan persetujuan tidak ditemukan.');if(item.status!=='pending')throw new Error('Persetujuan ini sudah diproses.');if(!item.taskId||item.taskId!==state.activeTaskId||taskById(item.taskId)?.status!=='running')throw new Error('Misi sumber tidak lagi aktif; persetujuan harus diajukan ulang.');
   if(!['approved','rejected'].includes(decision))throw new Error('Keputusan persetujuan tidak sah.');item.status=decision;item.resolvedAt=now();addEvent('approval.'+decision,'Pengguna '+(decision==='approved'?'menyetujui':'menolak')+' '+item.action+' ('+item.scope+').',item.agent,item.taskId);save();return item;
  }
  function authorize(input={}){
@@ -1024,6 +1025,7 @@ function createCakraCore(options={}){
   if(approvalActions.has(action)){
    if(!approvalRoles[action]?.includes(agent))return {decision:'deny',message:'Peran '+agent+' tidak berwenang meminta persetujuan untuk '+action+'.'};
    const taskId=String(input.taskId||state.activeTaskId||'');
+   if(!taskId||taskId!==state.activeTaskId||taskById(taskId)?.status!=='running')return {decision:'deny',message:'Aksi memerlukan misi aktif yang menjadi sumber persetujuan.'};
    const grant=state.approvals.find(x=>x.status==='approved'&&!x.consumedAt&&x.taskId===taskId&&x.agent===agent&&x.action===action&&x.scope===scope);
    if(grant){grant.consumedAt=now();addEvent('authorization.granted','Persetujuan sekali pakai digunakan untuk '+action,agent,grant.taskId);save();return {decision:'allow',message:'Persetujuan pengguna terverifikasi.',approvalId:grant.id}}
    const approval=requestApproval({agent,action,scope,taskId,reason:input.reason||'Aksi eksternal yang berdampak besar memerlukan persetujuan pengguna.'});
@@ -1064,7 +1066,7 @@ const PIPE_RULES=`ATURAN WAJIB: balas dalam bahasa Indonesia kecuali misi jelas 
 let missionBusy=false,missionAbort=null,missionStartedAt=0,queueActive=false,queueStopRequested=false,queueWakeLock=null,missionCallCount=0,missionTokenEstimate=0;
 function setAgentStatus(key,status,detail=''){
   const card=document.querySelector('[data-stage="'+key+'"]');if(!card)return;
-  card.dataset.status=status;const activeTaskId=window.CakraCore?.snapshot?.().activeTaskId;if(activeTaskId)window.CakraCore.setAgentStage(activeTaskId,key,status,detail);renderCakraCoreOverview();const state=card.querySelector('.agent-step-status');if(state)state.textContent=({idle:'IDLE',run:'BERJALAN',ok:'SELESAI',fail:'GAGAL',warn:'PERINGATAN',skip:'LEWATI'})[status]||status.toUpperCase();
+  card.dataset.status=status;const activeTaskId=window.CakraCore?.snapshot?.().activeTaskId;if(activeTaskId&&status!=='idle')window.CakraCore.setAgentStage(activeTaskId,key,status,detail);renderCakraCoreOverview();const state=card.querySelector('.agent-step-status');if(state)state.textContent=({idle:'IDLE',run:'BERJALAN',ok:'SELESAI',fail:'GAGAL',warn:'PERINGATAN',skip:'LEWATI'})[status]||status.toUpperCase();
   const small=card.querySelector('small');if(small&&detail)small.textContent=detail;
 }
 function resetAgentBoard(){Object.keys(AGENTS).forEach(k=>setAgentStatus(k,'idle'));$('pipelineStatus').textContent='SIAP'}
@@ -1564,8 +1566,8 @@ function buildAgentTools(role,card,userMission,changedFiles){
   push(agentToolSchema('skill_save','Simpan skill untuk agen. nama maksimal 40 karakter, deskripsi 120, isi 500. Dilarang menyimpan rahasia atau instruksi pengabaian keselamatan.',{agent:p.agent,name:p.name,description:p.description,skill_content:p.skill_content},['agent','name','description','skill_content']),a=>{authorize('skill_write',String(a.name||''));const item=saveAgentSkill(String(a.agent||meta.agent),a.name,a.description,a.skill_content);return {saved:item.name,agent:item.agent}});
  }
  if(role!=='polish'){
-  push(agentToolSchema('skill_list','Daftar skill tersimpan; dapat difilter berdasarkan agen.',{agent:p.agent}),a=>(S.skills||[]).filter(x=>!a.agent||x.agent===a.agent).map(x=>({id:x.id,agent:x.agent,name:x.name,description:x.description})));
-  push(agentToolSchema('skill_read','Baca isi skill tersimpan berdasarkan ID atau nama.',{name:p.name,agent:p.agent},['name']),a=>{const item=(S.skills||[]).find(x=>x.id===a.name||x.name===a.name&&(!a.agent||x.agent===a.agent));if(!item)throw new Error('Skill tidak ditemukan.');return {name:item.name,agent:item.agent,description:item.description,content:item.content}});
+  push(agentToolSchema('skill_list','Daftar skill tersimpan; dapat difilter berdasarkan agen.',{agent:p.agent}),a=>{authorize('skill_read','skill registry');return (S.skills||[]).filter(x=>!a.agent||x.agent===a.agent).map(x=>({id:x.id,agent:x.agent,name:x.name,description:x.description}))});
+  push(agentToolSchema('skill_read','Baca isi skill tersimpan berdasarkan ID atau nama.',{name:p.name,agent:p.agent},['name']),a=>{authorize('skill_read',String(a.name||''));const item=(S.skills||[]).find(x=>x.id===a.name||x.name===a.name&&(!a.agent||x.agent===a.agent));if(!item)throw new Error('Skill tidak ditemukan.');return {name:item.name,agent:item.agent,description:item.description,content:item.content}});
  }
  if(role==='build'){
   push(agentToolSchema('remember','Simpan fakta hanya jika kalimat faktanya memang tertulis dalam pesan pengguna saat ini.',{fact:p.fact},['fact']),a=>{authorize('memory_write','user memory');const fact=String(a.fact||'').trim();if(fact.length<3||!userMission.toLocaleLowerCase('id').includes(fact.toLocaleLowerCase('id')))throw new Error('Fakta tidak ditemukan secara eksplisit dalam pesan pengguna saat ini; tidak disimpan.');if(!S.userMemory.some(x=>x.text===fact))S.userMemory.push({category:'Konteks',text:fact,at:Date.now()});S.userMemory=S.userMemory.slice(-40);persist();return {remembered:fact}});
