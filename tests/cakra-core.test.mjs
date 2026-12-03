@@ -86,6 +86,8 @@ function loadCore() {
     'coreInterruptActiveMission',
     'coreValidateDelegationPlan',
     'coreOrderDelegationTasks',
+    'coreSetDelegationPlan',
+    'coreUpdateDelegationTask',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -348,4 +350,23 @@ test('dynamic delegation bounds plan size and task text before agents receive it
   assert.equal(core.coreValidateDelegationPlan([
     { id: 'a', agent: 'builder', task: 'x'.repeat(501) },
   ]), null);
+});
+
+
+test('delegation plans and task outcomes persist in the mission journal', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Build Cakra orchestration', 'project-8', 8000);
+  const plan = [{ id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' }];
+
+  assert.equal(core.coreSetDelegationPlan(state, run.id, plan, 8100).length, 1);
+  const started = core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'running', 'Building files', 8200);
+  assert.equal(started.status, 'running');
+  const completed = core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'completed', 'Stored sk-abcdefghijklmnopqrstuvwxyz012345', 8300);
+  assert.equal(completed.status, 'completed');
+  assert.doesNotMatch(completed.result, /sk-abcdefghijklmnopqrstuvwxyz/);
+
+  const restored = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.missionRuns[0].delegation[0].status, 'completed');
+  assert.match(restored.missionRuns[0].delegation[0].result, /REDACTED/);
 });
