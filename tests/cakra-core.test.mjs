@@ -137,6 +137,16 @@ function loadCore() {
     'coreSiasCollectiveInvariant',
     'coreSiasCollectiveSummary',
     'coreSiasCollectiveContext',
+    'coreNormalizeSiasDeliberation',
+    'coreNormalizeSiasDeliberationAssessment',
+    'coreSiasDeliberationSnapshot',
+    'coreSiasDeliberationCapture',
+    'coreSiasDeliberationEvaluate',
+    'coreSiasDeliberationRecord',
+    'coreSiasDeliberationInvariant',
+    'coreSiasDeliberationSummary',
+    'coreSiasDeliberationContext',
+    'coreSiasDeliberationPrompt',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -1567,4 +1577,210 @@ test('SIAS v7 integrates collective context and a text-safe collaboration dashbo
   assert.match(html, /coreSiasCollectiveSummary\(S\.core/);
   assert.match(html, /coreSiasCollectiveContext\(S\.core,key,S\.core\?\.activeRunId\)/);
   assert.match(html, /SIAS v7/);
+});
+
+
+function makeSiasV8Fixture(core, projectId='project-v8') {
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Evaluate a completed mission', projectId, 12000);
+  const plan = [
+    { id: 'build-v8', agent: 'builder', task: 'Implement the bounded mission changes.' },
+    { id: 'test-v8', agent: 'tester', task: 'Verify the completed mission changes.', dependsOn: ['build-v8'] },
+    { id: 'guard-v8', agent: 'guardian', task: 'Review safety and data boundaries.', dependsOn: ['test-v8'] },
+    { id: 'release-v8', agent: 'release', task: 'Assess delivery readiness without releasing.', dependsOn: ['guard-v8'] },
+  ];
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 12001));
+  const submit = (agent, stance='supports_outcome', extra={}) => {
+    const task = run.delegation.find(item => item.agent === agent);
+    assert.ok(task, agent + ' task must exist');
+    core.coreUpdateDelegationTask(state, run.id, task.id, 'running', '', task.startedAt + 1);
+    const payload = {
+      stance,
+      summary: extra.summary || agent + ' assessment',
+      confidence: extra.confidence ?? 80,
+      evidenceTaskIds: extra.evidenceTaskIds || [task.id],
+      concerns: extra.concerns || [],
+      agent: 'model-supplied-role-must-be-ignored',
+      taskId: 'model-supplied-task-must-be-ignored',
+    };
+    const block = '<<<SIAS8_ASSESSMENT>>>\\n' + JSON.stringify(payload) + '\\n<<<END_SIAS8_ASSESSMENT>>>';
+    const completedAt = task.startedAt + 100;
+    core.coreUpdateDelegationTask(state, run.id, task.id, 'completed', 'Ringkasan output singkat.', completedAt, block);
+    return task;
+  };
+  return { state, run, submit };
+}
+
+test('SIAS v8 fixes deliberation thresholds and reconstructs bounded mission snapshots', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { deliberation: {
+    version: 999, enabled: false, minParticipants: 1, agreementThreshold: 1,
+    maxAssessments: 99, maxCandidates: 999, maxEvidenceRefs: 999,
+    maxConcerns: 999, maxHistory: 999,
+  } } });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.sias.deliberation)), {
+    version: 8, enabled: false, minParticipants: 3, agreementThreshold: 75,
+    maxAssessments: 4, maxCandidates: 8, maxEvidenceRefs: 8,
+    maxConcerns: 6, maxHistory: 12,
+  });
+  const run = core.coreCreateMissionRun(state, 'Legacy mission', 'project-v8-legacy', 13000);
+  assert.equal(run.deliberation.version, 8);
+  assert.equal(run.deliberation.status, 'not_started');
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v8 captures only bounded, task-bound terminal assessments before task-result truncation', () => {
+  const core = loadCore();
+  const { state, run, submit } = makeSiasV8Fixture(core);
+  const task = submit('builder', 'supports_outcome', { confidence: 1 });
+  assert.equal(run.deliberation.candidates.length, 1);
+  assert.equal(run.deliberation.candidates[0].agent, 'builder');
+  assert.equal(run.deliberation.candidates[0].taskId, task.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(run.deliberation.candidates[0].evidenceTaskIds)), [task.id]);
+  assert.equal(task.result, 'Ringkasan output singkat.');
+  assert.doesNotMatch(task.result, /SIAS8_ASSESSMENT/);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
+
+test('SIAS v8 rejects malformed, duplicate, wrong-task, and non-terminal assessment evidence', () => {
+  const core = loadCore();
+  const { state, run, submit } = makeSiasV8Fixture(core);
+  const task = run.delegation.find(item => item.agent === 'builder');
+  assert.equal(core.coreSiasDeliberationCapture(state, run.id, task.id, '<<<SIAS8_ASSESSMENT>>>{bad}<<<END_SIAS8_ASSESSMENT>>>', 'pending', 14000), null);
+  core.coreUpdateDelegationTask(state, run.id, task.id, 'running', '', 14001);
+  const invalid = '<<<SIAS8_ASSESSMENT>>>' + JSON.stringify({
+    stance: 'approved', summary: 'bad', confidence: 999,
+    evidenceTaskIds: ['unknown-task'], concerns: []
+  }) + '<<<END_SIAS8_ASSESSMENT>>>';
+  core.coreUpdateDelegationTask(state, run.id, task.id, 'completed', 'brief', 14002, invalid);
+  assert.equal(run.deliberation.candidates.length, 0);
+  const good = submit('tester');
+  assert.ok(good);
+  assert.equal(core.coreSiasDeliberationCapture(state, run.id, good.id,
+    '<<<SIAS8_ASSESSMENT>>>' + JSON.stringify({ stance: 'supports_outcome', summary: 'duplicate', confidence: 90, evidenceTaskIds: [good.id], concerns: [] }) + '<<<END_SIAS8_ASSESSMENT>>>',
+    'completed', 15000), null);
+  assert.equal(run.deliberation.candidates.length, 1);
+});
+
+test('SIAS v8 calculates equal-weight consensus independently of confidence', () => {
+  const core = loadCore();
+  const { run, submit } = makeSiasV8Fixture(core);
+  submit('builder', 'supports_outcome', { confidence: 0 });
+  submit('tester', 'supports_outcome', { confidence: 1 });
+  submit('guardian', 'supports_outcome', { confidence: 100 });
+  submit('release', 'opposes_outcome', { confidence: 100 });
+  const result = core.coreSiasDeliberationEvaluate(run.deliberation.candidates, run.delegation, 'completed', 16000);
+  assert.equal(result.status, 'consensus');
+  assert.equal(result.participantCount, 4);
+  assert.equal(result.supportCount, 3);
+  assert.equal(result.agreementPercent, 75);
+});
+
+test('SIAS v8 counts abstentions in the denominator and marks weak agreement contested', () => {
+  const core = loadCore();
+  const { run, submit } = makeSiasV8Fixture(core);
+  submit('builder', 'supports_outcome');
+  submit('tester', 'opposes_outcome');
+  submit('guardian', 'abstain');
+  const result = core.coreSiasDeliberationEvaluate(run.deliberation.candidates, run.delegation, 'completed', 17000);
+  assert.equal(result.status, 'contested');
+  assert.equal(result.participantCount, 3);
+  assert.equal(result.supportCount, 1);
+  assert.equal(result.agreementPercent, 33);
+});
+
+test('SIAS v8 preserves Guardian safety dissent even when all roles support the outcome', () => {
+  const core = loadCore();
+  const { run, submit } = makeSiasV8Fixture(core);
+  submit('builder');
+  submit('tester');
+  submit('guardian', 'supports_outcome', {
+    concerns: [{ code: 'safety', severity: 'medium', summary: 'Approval boundary remains unclear.' }]
+  });
+  submit('release');
+  const result = core.coreSiasDeliberationEvaluate(run.deliberation.candidates, run.delegation, 'completed', 18000);
+  assert.equal(result.status, 'safety_dissent');
+  assert.equal(result.supportCount, 4);
+  assert.equal(result.concerns[0].agent, 'guardian');
+  assert.equal(result.concerns[0].code, 'safety');
+});
+
+test('SIAS v8 requires three distinct evidence-backed agents and excludes stopped missions', () => {
+  const core = loadCore();
+  const fixture = makeSiasV8Fixture(core);
+  fixture.submit('builder');
+  fixture.submit('tester');
+  const insufficient = core.coreSiasDeliberationEvaluate(fixture.run.deliberation.candidates, fixture.run.delegation, 'completed', 19000);
+  assert.equal(insufficient.status, 'insufficient_evidence');
+  fixture.run.status = 'stopped';
+  const excluded = core.coreSiasDeliberationEvaluate(fixture.run.deliberation.candidates, fixture.run.delegation, 'stopped', 19001);
+  assert.equal(excluded.status, 'excluded');
+});
+
+test('SIAS v8 records a frozen mission-scoped result once and detects snapshot tampering', () => {
+  const core = loadCore();
+  const { state, run, submit } = makeSiasV8Fixture(core);
+  submit('builder');
+  submit('tester');
+  submit('guardian');
+  submit('release', 'opposes_outcome');
+  assert.ok(core.coreFinishMissionRun(state, run.id, 'completed', 'Mission done.', 20000));
+  assert.equal(run.deliberation.status, 'consensus');
+  assert.equal(run.deliberation.evaluatedAt, 20000);
+  const frozen = JSON.stringify(run.deliberation);
+  assert.equal(core.coreSiasDeliberationRecord(state, run.id, 21000), null);
+  assert.equal(JSON.stringify(run.deliberation), frozen);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  run.deliberation.supportCount = 0;
+  assert.equal(core.coreSiasDeliberationInvariant(state), false);
+  assert.equal(core.coreSiasSafetyInvariant(state), false);
+  const repaired = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(core.coreSiasSafetyInvariant(repaired), true);
+  assert.equal(repaired.missionRuns[0].deliberation.supportCount, 3);
+});
+
+test('SIAS v8 uses the latest terminal assessment per role and ignores unsupported candidate identities', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Select final role view', 'project-v8-selection', 22000);
+  const plan = [
+    { id: 'build-first', agent: 'builder', task: 'Build initial implementation.' },
+    { id: 'test-first', agent: 'tester', task: 'Review initial implementation.', dependsOn: ['build-first'] },
+    { id: 'test-final', agent: 'tester', task: 'Review final implementation.', dependsOn: ['test-first'] },
+    { id: 'guard-final', agent: 'guardian', task: 'Review final safety.', dependsOn: ['test-final'] },
+    { id: 'release-final', agent: 'release', task: 'Review final delivery.', dependsOn: ['guard-final'] },
+  ];
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 22001));
+  const add = (id, stance, summary, at) => {
+    const task = run.delegation.find(item => item.id === id);
+    core.coreUpdateDelegationTask(state, run.id, id, 'running', '', at - 1);
+    const block = '<<<SIAS8_ASSESSMENT>>>' + JSON.stringify({
+      stance, summary, confidence: 50, evidenceTaskIds: [id]
+    }) + '<<<END_SIAS8_ASSESSMENT>>>';
+    core.coreUpdateDelegationTask(state, run.id, id, 'completed', 'short', at, block);
+  };
+  add('build-first', 'supports_outcome', 'Builder view', 22100);
+  add('test-first', 'opposes_outcome', 'Earlier tester view', 22200);
+  add('test-final', 'supports_outcome', 'Latest tester view', 22300);
+  add('guard-final', 'supports_outcome', 'Guardian view', 22400);
+  add('release-final', 'supports_outcome', 'Release view', 22500);
+  const result = core.coreSiasDeliberationEvaluate(run.deliberation.candidates, run.delegation, 'completed', 22600);
+  const tester = result.assessments.find(item => item.agent === 'tester');
+  assert.equal(tester.summary, 'Latest tester view');
+  assert.equal(result.participantCount, 4);
+  assert.equal(result.status, 'consensus');
+});
+
+test('SIAS v8 prompt and minimal dashboard expose advisory assessments through safe DOM APIs', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  assert.match(core.coreSiasDeliberationPrompt('builder', 'mission-v8'), /SIAS8_ASSESSMENT/);
+  assert.match(core.coreSiasDeliberationPrompt('guardian', 'mission-v8'), /safety|keselamatan/i);
+  assert.match(core.coreSiasDeliberationPrompt('architect', 'mission-v8'), /tidak ikut/i);
+  assert.equal(core.coreSiasDeliberationContext(state, 'builder', 'missing-run').includes('otoritas'), true);
+  assert.match(html, /id="coreSiasDeliberationList"/);
+  assert.match(html, /coreSiasDeliberationSummary\(S\.core/);
+  assert.match(html, /SIAS v8/);
+  assert.match(html, /deliberationList/);
+  assert.match(html, /deliberationItem\.textContent/);
 });
