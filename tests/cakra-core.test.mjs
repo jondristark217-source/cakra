@@ -1065,3 +1065,39 @@ test('failed missions settle unstarted delegated tasks as skipped and never leav
   assert.equal(finished.orchestration.status, 'attention');
   assert.equal(core.coreSiasSafetyInvariant(state), true);
 });
+
+test('SIAS v4 transitively skips every descendant of a failed dependency in one decision', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Close transitive dependency failures', 'project-v4-chain', 11000);
+  const plan = [
+    { id: 'build-ui', agent: 'builder', task: 'Implement the responsive application shell.' },
+    { id: 'review-ui', agent: 'tester', task: 'Review acceptance criteria and interaction coverage.', dependsOn: ['build-ui'] },
+    { id: 'review-security', agent: 'guardian', task: 'Review storage, privacy, and security boundaries.', dependsOn: ['build-ui'] },
+    { id: 'release-check', agent: 'release', task: 'Assess release readiness and identify unverified claims.', dependsOn: ['review-ui', 'review-security'] },
+    { id: 'final-report', agent: 'tester', task: 'Summarize final review evidence and unresolved risks.', dependsOn: ['release-check'] },
+  ];
+  core.coreSetDelegationPlan(state, run.id, plan, 11100);
+  let decision = core.coreSiasOrchestrationAdvance(state, run.id, 11200);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['build-ui']);
+  core.coreUpdateDelegationTask(state, run.id, 'build-ui', 'completed', 'Builder completed.', 11300);
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 11400);
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), ['review-ui', 'review-security']);
+  core.coreUpdateDelegationTask(state, run.id, 'review-ui', 'failed', 'Acceptance review failed.', 11500);
+  core.coreUpdateDelegationTask(state, run.id, 'review-security', 'completed', 'Security review completed.', 11501);
+
+  decision = core.coreSiasOrchestrationAdvance(state, run.id, 11600);
+  const tasks = state.missionRuns[0].delegation;
+  assert.equal(decision.status, 'attention');
+  assert.deepEqual(JSON.parse(JSON.stringify(decision.taskIds)), []);
+  assert.deepEqual(
+    tasks.filter(task => task.status === 'skipped').map(task => task.id).sort(),
+    ['final-report', 'release-check']
+  );
+  assert.equal(tasks.filter(task => task.status === 'pending').length, 0);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(core.coreSiasOrchestrationSummary(state, run.id).blockedTaskIds.sort())),
+    ['final-report', 'release-check']
+  );
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+});
