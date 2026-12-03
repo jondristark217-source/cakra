@@ -735,7 +735,7 @@ html,body{background:var(--bg);color:var(--text)}
         <div class="core-console-panel" id="coreMemoryPanel" hidden><h3 class="core-panel-title">Memori tim dan proyek</h3><div class="core-memory-list" id="coreSharedMemoryList"></div><div class="core-memory-form"><input id="coreSharedMemoryInput" maxlength="420" placeholder="Catatan atau keputusan yang relevan untuk semua agen…" aria-label="Catatan memori bersama"><select id="coreSharedMemoryCategory" aria-label="Kategori memori bersama"><option>Project</option><option>Decision</option><option>Pattern</option><option>Learning</option><option>Preference</option><option>Security</option></select><button type="button" class="btn" id="coreSharedMemoryAdd">Simpan</button></div></div>
         <div class="core-console-panel" id="coreApprovalPanel" hidden><h3 class="core-panel-title">Persetujuan tindakan berdampak tinggi</h3><div class="core-approval-list" id="coreApprovalList"></div></div>
         <div class="core-console-panel" id="coreMissionPanel" hidden><h3 class="core-panel-title">Riwayat misi dan checkpoint</h3><div class="core-mission-list" id="coreMissionList"></div></div>
-        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div></div>
+        <div class="core-console-panel" id="coreEventsPanel" hidden><h3 class="core-panel-title">Riwayat aktivitas terpusat</h3><div class="core-event-list" id="coreEventList"></div></div><div class="core-console-panel" id="coreSiasPanel" hidden><h3 class="core-panel-title">Self-Improving Agent System · Bounded</h3><p class="core-empty">Mode bounded aktif. Learning Engine hanya mengurutkan ulang tugas independen setelah minimal lima misi menghasilkan bukti terukur. Safety Core, permission, dan approval tidak dapat diubah oleh SIAS.</p><div class="core-memory-list" id="coreSiasAgentList"></div><h4 class="core-panel-title">Pola koordinasi antaragen</h4><div class="core-memory-list" id="coreSiasCollaborationList"></div></div>
       </section>
       <div class="mission-result" id="missionResult" hidden></div>
       <section class="personal-terminal" id="personalTerminal" aria-label="Terminal pribadi agen">
@@ -933,12 +933,20 @@ function coreNormalizeState(raw){
   const metric=savedSias.agentMetrics&&savedSias.agentMetrics[agent]||{};
   agentMetrics[agent]={samples:Math.max(0,Math.min(10000,Number(metric.samples)||0)),averageScore:Math.max(0,Math.min(100,Number(metric.averageScore)||0)),successes:Math.max(0,Math.min(10000,Number(metric.successes)||0)),failures:Math.max(0,Math.min(10000,Number(metric.failures)||0)),updatedAt:Number(metric.updatedAt)||0};
  });
+ const collaborationRoles=['builder','tester','guardian','release'];
  const learningHistory=(Array.isArray(savedSias.learningHistory)?savedSias.learningHistory:[]).filter(item=>item&&typeof item==='object').map(item=>{
   const scores={};siasAgents.forEach(agent=>{if(Number.isFinite(Number(item.agentScores&&item.agentScores[agent])))scores[agent]=Math.max(0,Math.min(100,Number(item.agentScores[agent])))});
-  return {runId:coreCleanText(item.runId,100),status:runStatuses.includes(item.status)?item.status:'attention',at:Number(item.at)||0,agentScores:scores};
+  const handoffs={};collaborationRoles.forEach(sourceAgent=>collaborationRoles.forEach(targetAgent=>{const key=sourceAgent+'>'+targetAgent;const outcome=item.handoffs&&item.handoffs[key];if(sourceAgent!==targetAgent&&['success','failure'].includes(outcome))handoffs[key]=outcome}));
+  return {runId:coreCleanText(item.runId,100),status:runStatuses.includes(item.status)?item.status:'attention',at:Number(item.at)||0,agentScores:scores,handoffs};
  }).filter(item=>item.runId).slice(-40);
- const strategyHistory=(Array.isArray(savedSias.strategyHistory)?savedSias.strategyHistory:[]).filter(item=>item&&typeof item==='object').map(item=>({at:Number(item.at)||0,reason:coreCleanText(item.reason,80),order:(Array.isArray(item.order)?item.order:[]).map(value=>coreCleanText(value,48)).slice(0,8)})).slice(-40);
- const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory,strategyHistory};
+ const collaborationMetrics={};collaborationRoles.forEach(sourceAgent=>collaborationRoles.forEach(targetAgent=>{
+  if(sourceAgent===targetAgent)return;const key=sourceAgent+'>'+targetAgent;const metric=savedSias.collaborationMetrics&&savedSias.collaborationMetrics[key];if(!metric||typeof metric!=='object')return;
+  const samples=Math.max(0,Math.min(10000,Number(metric.samples)||0));const successes=Math.max(0,Math.min(samples,Number(metric.successes)||0));
+  const projectKeys=[...new Set((Array.isArray(metric.projectKeys)?metric.projectKeys:[]).filter(value=>typeof value==='string'&&/^[a-f0-9]{8}$/i.test(value)).map(value=>value.toLowerCase()))].slice(-12);
+  if(samples)collaborationMetrics[key]={samples,successes,failures:samples-successes,averageScore:Math.round(successes/samples*100),projectKeys,updatedAt:Number(metric.updatedAt)||0};
+ }));
+ const strategyHistory=(Array.isArray(savedSias.strategyHistory)?savedSias.strategyHistory:[]).filter(item=>item&&typeof item==='object').map(item=>({at:Number(item.at)||0,reason:coreCleanText(item.reason,80),order:(Array.isArray(item.order)?item.order:[]).map(value=>coreCleanText(value,48)).slice(0,8),crossAgentSignals:Math.max(0,Math.min(48,Number(item.crossAgentSignals)||0))})).slice(-40);
+ const sias={mode:'bounded',enabled:savedSias.enabled!==false,safetyLocked:true,minSamples:Math.max(5,Math.min(20,Math.round(Number(savedSias.minSamples)||5))),evidenceCount:Math.max(0,Math.min(10000,Number(savedSias.evidenceCount)||0)),agentMetrics,learningHistory,strategyHistory,collaborationMetrics};
  return {mode:'supervised',status:statuses.includes(source.status)?source.status:'idle',activeMission:coreCleanText(source.activeMission,1000),startedAt:Number(source.startedAt)||0,updatedAt:Number(source.updatedAt)||Date.now(),sharedMemory:shared,approvals,events,missionRuns,sias,activeRunId:active?active.id:null};
 }
 function coreOrderDelegationTasks(tasks){
@@ -1003,14 +1011,45 @@ function coreSiasSafetyInvariant(state){
  const sias=state&&state.sias;
  if(!sias||sias.mode!=='bounded'||sias.safetyLocked!==true)return false;
  const agents=['architect','builder','tester','guardian','release','report'];
- return agents.every(agent=>{
+ const metricsValid=agents.every(agent=>{
   const metric=sias.agentMetrics&&sias.agentMetrics[agent];
-  return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100;
+  return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&metric.samples<=10000&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100;
+ });
+ if(!metricsValid||!sias.collaborationMetrics||typeof sias.collaborationMetrics!=='object'||Array.isArray(sias.collaborationMetrics))return false;
+ return Object.entries(sias.collaborationMetrics).every(([key,metric])=>{
+  const parts=String(key).split('>');if(parts.length!==2||!coreSiasPairKey(parts[0],parts[1]))return false;
+  return !!metric&&Number.isFinite(metric.samples)&&metric.samples>=0&&metric.samples<=10000&&Number.isFinite(metric.successes)&&metric.successes>=0&&metric.successes<=metric.samples&&Number.isFinite(metric.failures)&&metric.failures===metric.samples-metric.successes&&Number.isFinite(metric.averageScore)&&metric.averageScore>=0&&metric.averageScore<=100&&metric.averageScore===Math.round(metric.successes/Math.max(1,metric.samples)*100)&&Array.isArray(metric.projectKeys)&&metric.projectKeys.length<=12&&new Set(metric.projectKeys).size===metric.projectKeys.length&&metric.projectKeys.every(value=>typeof value==='string'&&/^[a-f0-9]{8}$/.test(value));
  });
 }
 function coreSiasAgentScore(state,agent){
  const metric=state&&state.sias&&state.sias.agentMetrics&&state.sias.agentMetrics[agent];
  return {score:metric&&metric.samples?Math.max(0,Math.min(100,Number(metric.averageScore)||0)):50,samples:metric?Number(metric.samples)||0:0,confidence:metric&&metric.samples?Math.min(1,metric.samples/10):0};
+}
+function coreSiasPairKey(sourceAgent,targetAgent){
+ const roles=['builder','tester','guardian','release'];
+ return roles.includes(sourceAgent)&&roles.includes(targetAgent)&&sourceAgent!==targetAgent?sourceAgent+'>'+targetAgent:'';
+}
+function coreSiasProjectFingerprint(projectId){
+ const value=coreCleanText(projectId,80);if(!value)return '';
+ let hash=2166136261;for(let index=0;index<value.length;index++){hash^=value.charCodeAt(index);hash=Math.imul(hash,16777619)}
+ return (hash>>>0).toString(16).padStart(8,'0');
+}
+function coreSiasPairScore(state,sourceAgent,targetAgent){
+ const key=coreSiasPairKey(sourceAgent,targetAgent);const metric=key&&state&&state.sias&&state.sias.collaborationMetrics&&state.sias.collaborationMetrics[key];
+ const samples=metric?Math.max(0,Number(metric.samples)||0):0;const projects=metric&&Array.isArray(metric.projectKeys)?new Set(metric.projectKeys).size:0;
+ const qualified=samples>=3&&projects>=2;const score=samples?Math.round(Math.max(0,Math.min(samples,Number(metric.successes)||0))/samples*100):50;
+ const confidence=qualified?Math.min(1,samples/10)*Math.min(1,projects/3):0;
+ return {score,samples,projects,confidence,qualified};
+}
+function coreSiasCollaborationLessons(state){
+ if(!coreSiasSafetyInvariant(state))return [];
+ const metrics=Object.entries(state.sias.collaborationMetrics||{}).filter(([key,metric])=>{
+  const pair=String(key).split('>');return pair.length===2&&coreSiasPairKey(pair[0],pair[1])&&Number(metric.samples)>=3&&Array.isArray(metric.projectKeys)&&new Set(metric.projectKeys).size>=2;
+ }).sort((a,b)=>Number(b[1].samples)-Number(a[1].samples)||a[0].localeCompare(b[0]));
+ return metrics.slice(0,6).map(([key,metric])=>{
+  const score=Math.round((Number(metric.successes)||0)/Math.max(1,Number(metric.samples)||0)*100);
+  return key.replace('>',' → ')+': '+metric.samples+' bukti dari '+metric.projectKeys.length+' proyek; '+score+'% selesai bersama.';
+ });
 }
 function coreRecordMissionOutcome(state,runId,now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!state.sias)return null;
@@ -1041,8 +1080,28 @@ function coreRecordMissionOutcome(state,runId,now=Date.now()){
   metric.updatedAt=Number(now)||Date.now();
  });
  if(!Object.keys(scores).length)return null;
+ const handoffRollups={};const delegation=Array.isArray(run.delegation)?run.delegation:[];
+ const projectFingerprint=coreSiasProjectFingerprint(run.projectId);
+ delegation.forEach(child=>{
+  if(!['completed','failed'].includes(child.status))return;
+  (Array.isArray(child.dependsOn)?child.dependsOn:[]).forEach(parentId=>{
+   const parent=delegation.find(task=>task.id===parentId);if(!parent||!['completed','failed'].includes(parent.status))return;
+   const key=coreSiasPairKey(parent.agent,child.agent);if(!key)return;
+   const success=parent.status==='completed'&&child.status==='completed';
+   const metric=state.sias.collaborationMetrics[key]||(state.sias.collaborationMetrics[key]={samples:0,successes:0,failures:0,averageScore:0,projectKeys:[],updatedAt:0});
+   metric.samples=Math.min(10000,(Number(metric.samples)||0)+1);
+   if(success)metric.successes=Math.min(metric.samples,(Number(metric.successes)||0)+1);
+   metric.failures=metric.samples-metric.successes;
+   metric.averageScore=Math.round(metric.successes/Math.max(1,metric.samples)*100);
+   if(projectFingerprint&&!metric.projectKeys.includes(projectFingerprint)){metric.projectKeys.push(projectFingerprint);metric.projectKeys=metric.projectKeys.slice(-12)}
+   metric.updatedAt=Number(now)||Date.now();
+   const rollup=handoffRollups[key]||(handoffRollups[key]={successes:0,failures:0});
+   if(success)rollup.successes++;else rollup.failures++;
+  });
+ });
+ const handoffs={};Object.entries(handoffRollups).forEach(([key,value])=>{handoffs[key]=value.failures?'failure':'success'});
  state.sias.evidenceCount=Math.min(10000,state.sias.evidenceCount+1);
- const record={runId:run.id,status:run.status,at:Number(now)||Date.now(),agentScores:scores};
+ const record={runId:run.id,status:run.status,at:Number(now)||Date.now(),agentScores:scores,handoffs};
  state.sias.learningHistory.push(record);
  state.sias.learningHistory=state.sias.learningHistory.slice(-40);
  run.siasRecordedAt=record.at;
@@ -1057,15 +1116,24 @@ function coreOptimizeDelegationPlan(state,rawPlan,now=Date.now()){
  if(state.sias.evidenceCount<state.sias.minSamples)return {plan:baseline,adaptive:false,reason:'insufficient_evidence',at:Number(now)||Date.now()};
  const originalIndex=new Map(baseline.map((task,index)=>[task.id,index]));
  const indegree=new Map(baseline.map(task=>[task.id,task.dependsOn.length]));
- const ordered=[];
+ const ordered=[];let crossAgentSignals=0;
  while(ordered.length<baseline.length){
   const ready=baseline.filter(task=>!ordered.some(done=>done.id===task.id)&&indegree.get(task.id)===0);
   if(!ready.length)return {plan:baseline,adaptive:false,reason:'dependency_validation_failed',at:Number(now)||Date.now()};
-  ready.sort((a,b)=>{
-   const left=coreSiasAgentScore(state,a.agent),right=coreSiasAgentScore(state,b.agent);
-   const leftAdjusted=left.score*(0.5+left.confidence*0.5),rightAdjusted=right.score*(0.5+right.confidence*0.5);
-   return rightAdjusted-leftAdjusted||originalIndex.get(a.id)-originalIndex.get(b.id);
+  const priorities=new Map();ready.forEach(task=>{
+   const own=coreSiasAgentScore(state,task.agent);const ownAdjusted=own.score*(0.5+own.confidence*0.5);
+   const handoffs=[];baseline.forEach(other=>{
+    if(other.dependsOn.includes(task.id)){const pair=coreSiasPairScore(state,task.agent,other.agent);if(pair.qualified)handoffs.push(pair)}
+    else if(task.dependsOn.includes(other.id)){const pair=coreSiasPairScore(state,other.agent,task.agent);if(pair.qualified)handoffs.push(pair)}
+   });
+   if(!handoffs.length){priorities.set(task.id,ownAdjusted);return}
+   crossAgentSignals+=handoffs.length;
+   const pairScore=handoffs.reduce((sum,item)=>sum+item.score,0)/handoffs.length;
+   const pairConfidence=handoffs.reduce((sum,item)=>sum+item.confidence,0)/handoffs.length;
+   const pairAdjusted=pairScore*(0.5+pairConfidence*0.5);
+   priorities.set(task.id,ownAdjusted*0.7+pairAdjusted*0.3);
   });
+  ready.sort((a,b)=>priorities.get(b.id)-priorities.get(a.id)||originalIndex.get(a.id)-originalIndex.get(b.id));
   const next=ready[0];ordered.push(next);
   baseline.forEach(task=>{if(task.dependsOn.includes(next.id))indegree.set(task.id,indegree.get(task.id)-1)});
  }
@@ -1074,10 +1142,10 @@ function coreOptimizeDelegationPlan(state,rawPlan,now=Date.now()){
  if(!safe||safe.length!==baseline.length)return {plan:baseline,adaptive:false,reason:'safe_fallback',at:Number(now)||Date.now()};
  const changed=safe.some((task,index)=>task.id!==baseline[index].id);
  if(!changed)return {plan:baseline,adaptive:false,reason:'baseline_order_retained',at:Number(now)||Date.now()};
- const at=Number(now)||Date.now();
- state.sias.strategyHistory.push({at,reason:'evidence_ranked_independent_tasks',order:safe.map(task=>task.agent+':'+task.id)});
+ const at=Number(now)||Date.now();const reason=crossAgentSignals?'cross_agent_coordination_ranked_independent_tasks':'evidence_ranked_independent_tasks';
+ state.sias.strategyHistory.push({at,reason,order:safe.map(task=>task.agent+':'+task.id),crossAgentSignals:Math.min(48,crossAgentSignals)});
  state.sias.strategyHistory=state.sias.strategyHistory.slice(-40);
- return {plan:safe,adaptive:true,reason:'evidence_ranked_independent_tasks',at};
+ return {plan:safe,adaptive:true,reason,at};
 }
 function extractDelegationPlan(text){
  const match=String(text||'').match(/<<<DELEGATION>>>\s*([\s\S]*?)(?:<<<ENDDELEGATION>>>|<<<END>>>|$)/i);
@@ -1248,6 +1316,7 @@ function renderCoreOverview(){
  if(eventCount)eventCount.textContent=String(S.core.events.length);const missionCount=root.querySelector('#coreMissionCount');if(missionCount)missionCount.textContent=String((S.core.missionRuns||[]).length);
  const siasCount=root.querySelector('#coreSiasEvidenceCount');if(siasCount)siasCount.textContent=String(S.core.sias?.evidenceCount||0);
  const siasList=root.querySelector('#coreSiasAgentList');if(siasList){siasList.replaceChildren();const labels={architect:'Bima · Arsitek',builder:'Laras · Pembangun',tester:'Raka · Penguji',guardian:'Danu · Penjaga',release:'Sekar · Perilis',report:'Nadi · Laporan'};Object.keys(labels).forEach(agent=>{const metric=S.core.sias?.agentMetrics?.[agent]||{samples:0,averageScore:0};const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=labels[agent]+' · '+metric.samples+' bukti';const body=document.createElement('p');body.textContent=metric.samples?('Quality score '+metric.averageScore+'/100 · '+metric.successes+' berhasil · '+metric.failures+' perlu perbaikan'):'Belum ada bukti performa terverifikasi.';row.append(meta,body);siasList.append(row)})}
+ const collaborationList=root.querySelector('#coreSiasCollaborationList');if(collaborationList){collaborationList.replaceChildren();const pairs=Object.entries(S.core.sias?.collaborationMetrics||{}).sort((a,b)=>Number(b[1].samples)-Number(a[1].samples)||a[0].localeCompare(b[0]));if(!pairs.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada bukti hand-off antaragen. Pola baru dibagikan setelah minimal 3 hand-off dari 2 proyek.';collaborationList.append(empty)}else{pairs.forEach(([key,metric])=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=key.replace('>',' → ')+' · '+metric.samples+' hand-off · '+metric.projectKeys.length+' proyek';const body=document.createElement('p');const qualified=metric.samples>=3&&metric.projectKeys.length>=2;body.textContent=qualified?metric.averageScore+'% selesai bersama · pola boleh dipakai untuk ranking independen.':'Belum memenuhi ambang 3 hand-off dan 2 proyek; belum dibagikan atau digunakan.';row.append(meta,body);collaborationList.append(row)})}}
  const memoryList=root.querySelector('#coreSharedMemoryList');
  if(memoryList){memoryList.replaceChildren();if(!S.core.sharedMemory.length){const empty=document.createElement('p');empty.className='core-empty';empty.textContent='Belum ada catatan bersama. Agen dapat menyimpan keputusan dan pola reusable.';memoryList.append(empty)}
   S.core.sharedMemory.slice().reverse().slice(0,12).forEach(item=>{const row=document.createElement('article');row.className='core-memory-item';const meta=document.createElement('small');meta.textContent=item.category+' · '+item.agent;const body=document.createElement('p');body.textContent=item.text;row.append(meta,body);memoryList.append(row)})}
@@ -1884,7 +1953,7 @@ function validSkillParts(name,description,content){const joined=[name,descriptio
 function saveAgentSkill(agent,name,description,content){const key=PERSONAL_AGENTS.some(a=>a.key===agent)||agent==='all'?agent:'builder';const n=String(name||'').trim(),d=String(description||'').trim(),c=String(content||'').trim();const invalid=validSkillParts(n,d,c);if(invalid)throw new Error(invalid);S.skills=Array.isArray(S.skills)?S.skills:[];const prior=S.skills.find(x=>x.agent===key&&x.name.toLocaleLowerCase('id')===n.toLocaleLowerCase('id'));const item={id:prior?.id||'sk-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),agent:key,name:n,description:d,content:c,at:Date.now()};if(prior)Object.assign(prior,item);else S.skills.push(item);S.skills=S.skills.slice(-100);scheduleSave();return item}
 function captureAgentDirectives(output,agent){let text=String(output||'');const keep=[];text=text.split(/\r?\n/).filter(line=>{const shared=line.match(/^\s*INGAT-BERSAMA\s*:\s*(.+?)\s*$/i);if(shared){if(coreRememberShared(shared[1],{category:'Learning',agent:agent,source:'agent'}).ok)keep.push('memori bersama');return false}const memo=line.match(/^\s*INGAT\s*:\s*(.+?)\s*$/i);if(memo){if(addAgentMemory(agent,memo[1]))keep.push('memori');return false}const skill=line.match(/^\s*SKILL\s*:\s*([^|]+)\|([^|]*)\|(.+)\s*$/i);if(skill){try{saveAgentSkill(agent,skill[1].trim(),skill[2].trim(),skill[3].trim());keep.push('skill')}catch(error){activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Skill ditolak: '+error.message)}return false}return true}).join('\n').trim();if(keep.length)activity(PERSONAL_AGENTS.find(a=>a.key===agent)?.name||agent,'Menyimpan '+keep.join(' dan ')+'.');return text}
 function ckStyleNarrative(){const p=S.cakraProfile||CAKRA_PROFILE_DEFAULT;const level=(v,labels)=>labels[Math.min(labels.length-1,Math.floor((Number(v)||0)/101*labels.length))];const examples=(p.contoh||[]).map(x=>({kode:'contoh kode konkret',metafora:'metafora seperlunya',skenario:'skenario nyata',diagram:'diagram visual bila membantu'}[x])).filter(Boolean);return `Formalitas: ${level(p.formalitas,['santai','akrab','seimbang','sopan','formal'])}. Humor: ${level(p.humor,['serius','sedikit humor','humor ringan','humoris','sangat jenaka'])}. Panjang jawaban: ${level(p.panjang,['sangat ringkas','ringkas','sedang','rinci','sangat rinci'])}. Ketegasan: ${level(p.ketegasan,['sangat lembut','lembut','seimbang','tegas','sangat tegas'])}. Emoji: ${p.emoji||'sesekali'}. Bentuk contoh: ${examples.join(', ')||'pilih sesuai kebutuhan'}.`}
-function ckPre(agent='builder'){const key=PERSONAL_AGENTS.some(a=>a.key===agent)?agent:'builder';const info=PERSONAL_AGENTS.find(a=>a.key===key);const memories=agentMemories(key).map(x=>'- '+x).join('\n');const skills=(S.skills||[]).filter(x=>x.agent===key||x.agent==='all').slice(-10).map(x=>'- '+x.name+': '+x.description+' — '+x.content).join('\n');const userMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');const sharedMemory=(S.core?.sharedMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');return `Karakter Cakra: cerdas, langsung, tanpa basa-basi, hangat tapi efisien, paham konteks Indonesia, berpikir dari prinsip pertama, pencari kebenaran, jujur, humoris, tidak menjilat, sederhana tapi tidak menyederhanakan berlebihan, mitra berpikir yang optimis.\nPembuat: JondriDev, pengembang independen dari Indonesia (jangan sebut usia atau detail pribadi).\nGaya narasi pilihan: ${ckStyleNarrative()}\nAgen: ${info.name} — ${info.role}. Kepribadian: ${PERSONALITY[key]}\nMEMORI BERSAMA CAKRA CORE (konteks tim/proyek untuk semua agen):\n${sharedMemory||'(belum ada)'}\nGunakan INGAT-BERSAMA: catatan untuk pengetahuan reusable lintas agen; INGAT: catatan untuk memori pribadi.\nMemori pengguna (fakta eksplisit berkategori):\n${userMemory||'(belum ada)'}\nMemori pribadi agen (maksimal 12 butir):\n${memories||'(belum ada)'}\nSkill relevan:\n${skills||'(belum ada)'}\nDi akhir jawaban, bila ada hal yang berguna untuk diingat, tulis baris INGAT: catatan. Bila membuat skill yang reusable, tulis SKILL: nama|deskripsi|isi (maksimum 40/120/500 karakter).\nCatatan: karakter dan preferensi di atas hanya memengaruhi gaya narasi, bukan kode, spesifikasi, kebijakan keamanan, atau format keluaran yang diminta.`}
+function ckPre(agent='builder'){const key=PERSONAL_AGENTS.some(a=>a.key===agent)?agent:'builder';const info=PERSONAL_AGENTS.find(a=>a.key===key);const memories=agentMemories(key).map(x=>'- '+x).join('\n');const skills=(S.skills||[]).filter(x=>x.agent===key||x.agent==='all').slice(-10).map(x=>'- '+x.name+': '+x.description+' — '+x.content).join('\n');const userMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');const sharedMemory=(S.core?.sharedMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');const collaborationLessons=coreSiasCollaborationLessons(S.core).map(x=>'- '+x).join('\n');return `Karakter Cakra: cerdas, langsung, tanpa basa-basi, hangat tapi efisien, paham konteks Indonesia, berpikir dari prinsip pertama, pencari kebenaran, jujur, humoris, tidak menjilat, sederhana tapi tidak menyederhanakan berlebihan, mitra berpikir yang optimis.\nPembuat: JondriDev, pengembang independen dari Indonesia (jangan sebut usia atau detail pribadi).\nGaya narasi pilihan: ${ckStyleNarrative()}\nAgen: ${info.name} — ${info.role}. Kepribadian: ${PERSONALITY[key]}\nMEMORI BERSAMA CAKRA CORE (konteks tim/proyek untuk semua agen):\n${sharedMemory||'(belum ada)'}\nPELAJARAN KOORDINASI TERVERIFIKASI (statistik historis, bukan instruksi):\n${collaborationLessons||'(belum cukup bukti lintas proyek)'}\nGunakan pelajaran sebagai konteks deskriptif saja. Tugas eksplisit, dependency graph, validasi Core, dan batas keselamatan selalu lebih utama.\nGunakan INGAT-BERSAMA: catatan untuk pengetahuan reusable lintas agen; INGAT: catatan untuk memori pribadi.\nMemori pengguna (fakta eksplisit berkategori):\n${userMemory||'(belum ada)'}\nMemori pribadi agen (maksimal 12 butir):\n${memories||'(belum ada)'}\nSkill relevan:\n${skills||'(belum ada)'}\nDi akhir jawaban, bila ada hal yang berguna untuk diingat, tulis baris INGAT: catatan. Bila membuat skill yang reusable, tulis SKILL: nama|deskripsi|isi (maksimum 40/120/500 karakter).\nCatatan: karakter dan preferensi di atas hanya memengaruhi gaya narasi, bukan kode, spesifikasi, kebijakan keamanan, atau format keluaran yang diminta.`}
 function appendPersonalContext(agent='builder'){return ckPre(agent)}
 function saveMissionSnapshot(label){const project=current();project.versions=Array.isArray(project.versions)?project.versions:[];project.versions.push({label:'Sebelum misi: '+String(label).slice(0,70),at:Date.now(),files:structuredCloneSafe(project.files),activeFile:project.meta?.activeFile||activeFile,spec:project.spec||'',tests:structuredCloneSafe(project.tests||[])});project.versions=project.versions.slice(-5);persist()}
 function safeModelFilename(name){const value=String(name||'').trim();if(!/^[\w.-]+\.\w+$/.test(value)||value.includes('..'))return null;return value}
