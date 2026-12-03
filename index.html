@@ -1837,50 +1837,66 @@ async function runMission(mission,opts={}){
   activity('Direktur','Task graph: '+delegationPlan.length+' tugas · '+[...new Set(delegationPlan.map(task=>task.agent))].join(', ')+'. Dependensi divalidasi Core.');
   checkpoint('builder','running','Menjalankan '+delegationPlan.length+' delegated task sesuai dependensi.');
   const delegationResults=new Map();let delegationFailed=false,builderChanges=0;
-  for(const task of delegationPlan){
+  const delegationWaves=coreDelegationWaves(delegationPlan,2);
+  if(!delegationWaves)throw new Error('Task graph tidak dapat dijadwalkan dengan aman.');
+  for(const waveIds of delegationWaves){
    if(missionAbort.signal.aborted)throw new Error('Misi dihentikan pengguna.');
-   const blockedBy=task.dependsOn.filter(id=>delegationResults.get(id)?.status!=='completed');
-   if(blockedBy.length){
-    const reason='Dilewati karena dependensi belum selesai: '+blockedBy.join(', ');
-    delegationResults.set(task.id,{status:'skipped',text:reason});
-    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'skipped',reason,Date.now());
-    activity('Direktur','Task '+task.id+' dilewati; dependensi gagal.');
-    renderCoreOverview();persist();continue;
-   }
-   if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'running','Didelegasikan ke '+task.agent,Date.now());
-   renderCoreOverview();persist();
-   setAgentStatus(task.agent,'run','Delegasi: '+task.id);
-   activity(AGENTS[task.agent]?.label||task.agent,'Menerima tugas '+task.id+': '+task.task);
-   const dependencyContext=task.dependsOn.map(id=>{const prior=delegationResults.get(id);return prior?'['+id+'] '+prior.text:''}).filter(Boolean).join('\n\n');
-   try{
-    let taskResult='';
-    if(task.agent==='builder'){
-     const priorReviews=delegationPlan.filter(item=>['tester','guardian','release'].includes(item.agent)).map(item=>{const result=delegationResults.get(item.id);return result&&result.status==='completed'?'['+item.agent+' / '+item.id+'] '+result.text:''}).filter(Boolean).join('\n\n');
-     const context='DELEGATED TASK ID: '+task.id+'\nTUGAS SPESIFIK: '+task.task+'\nHASIL DEPENDENSI:\n'+(dependencyContext||'Tidak ada.')+'\nREVIEW AGEN SEBELUMNYA:\n'+(priorReviews||'Belum ada.')+'\nImplementasikan hanya ruang lingkup tugas ini. Pertahankan fitur lain dan keluarkan berkas sesuai format.';
-     const output=await callAgent('builder',makeBuilderPrompt(text,spec,context));
-     const applied=applyAgentFiles(output);
-     if(!applied.changed.length)throw new Error('Builder tidak menghasilkan perubahan berkas yang dapat diterapkan. '+applied.errors.join(' '));
-     changed.push(...applied.changed);builderChanges+=applied.changed.length;
-     if(applied.errors.length)activity('Direktur',applied.errors.join(' '));
-     taskResult='Berkas diterapkan: '+applied.changed.join(', ')+(applied.errors.length?'; catatan: '+applied.errors.join(' '):'');
-     setAgentStatus('builder','ok',applied.changed.length+' berkas · '+task.id);
-    }else{
-     const fileContext=Object.entries(appSourceFiles()).map(([name,source])=>'FILE '+name+'\n'+String(source).slice(0,1500)).join('\n\n').slice(0,6500);
-     const roleBrief={tester:'Tinjau kelengkapan acceptance criteria, alur interaksi, edge cases, dan testability. Jangan mengklaim sudah menjalankan test.',guardian:'Tinjau validasi input, XSS, penyimpanan, privasi, izin browser, dan batas jaringan. Jangan mengubah kode.',release:'Tinjau kesiapan rilis, kompatibilitas, dokumentasi, dan klaim yang belum diverifikasi. Jangan melakukan deploy atau tindakan eksternal.'}[task.agent];
-     const prompt='Kamu '+(AGENTS[task.agent]?.label||task.agent)+'. Ini delegated review, bukan eksekusi tool.\nMISI: '+text+'\nTUGAS: '+task.task+'\nARAH REVIEW: '+roleBrief+'\nSPESIFIKASI: '+spec.slice(0,5000)+'\nHASIL DEPENDENSI: '+(dependencyContext||'Tidak ada.')+'\nBERKAS SAAT INI:\n'+(fileContext||'(belum ada berkas)')+'\n\nKembalikan maksimal 6 temuan/rekomendasi konkret, urutkan berdasarkan risiko. Pisahkan fakta dari asumsi. Jangan menulis kode, jangan mengklaim pengujian, jangan meminta akses atau tindakan eksternal.';
-     taskResult=String(await callAgent(task.agent,prompt)).slice(0,2200);
-     setAgentStatus(task.agent,'ok','Review delegasi selesai');
+   const waveTasks=waveIds.map(id=>delegationPlan.find(task=>task.id===id)).filter(Boolean);
+   const runnable=[];
+   for(const task of waveTasks){
+    const blockedBy=task.dependsOn.filter(id=>delegationResults.get(id)?.status!=='completed');
+    if(blockedBy.length){
+     const reason='Dilewati karena dependensi belum selesai: '+blockedBy.join(', ');
+     delegationResults.set(task.id,{status:'skipped',text:reason});
+     if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'skipped',reason,Date.now());
+     activity('Direktur','Task '+task.id+' dilewati; dependensi gagal.');
+     continue;
     }
-    delegationResults.set(task.id,{status:'completed',text:taskResult});
-    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'completed',taskResult,Date.now());
-    activity(AGENTS[task.agent]?.label||task.agent,'Task '+task.id+' selesai.');
-   }catch(taskError){
-    const detail=friendlyError(taskError,'Delegasi');
-    delegationResults.set(task.id,{status:'failed',text:detail});
-    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'failed',detail,Date.now());
-    activity('Direktur','Task '+task.id+' gagal: '+detail);
-    if(task.agent==='builder')throw taskError;
-    delegationFailed=true;setAgentStatus(task.agent,'warn','Review gagal · '+task.id);
+    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,'running','Didelegasikan ke '+task.agent,Date.now());
+    setAgentStatus(task.agent,'run','Delegasi: '+task.id);
+    activity(AGENTS[task.agent]?.label||task.agent,'Menerima tugas '+task.id+': '+task.task);
+    runnable.push(task);
+   }
+   renderCoreOverview();persist();
+   const results=await Promise.all(runnable.map(async task=>{
+    const dependencyContext=task.dependsOn.map(id=>{const prior=delegationResults.get(id);return prior?'['+id+'] '+prior.text:''}).filter(Boolean).join('\n\n');
+    try{
+     if(missionAbort.signal.aborted){const aborted=new Error('Misi dibatalkan.');aborted.name='AbortError';throw aborted}
+     let taskResult='';
+     let filesChanged=[];
+     if(task.agent==='builder'){
+      const priorReviews=delegationPlan.filter(item=>['tester','guardian','release'].includes(item.agent)).map(item=>{const result=delegationResults.get(item.id);return result&&result.status==='completed'?'['+item.agent+' / '+item.id+'] '+result.text:''}).filter(Boolean).join('\n\n');
+      const context='DELEGATED TASK ID: '+task.id+'\nTUGAS SPESIFIK: '+task.task+'\nHASIL DEPENDENSI:\n'+(dependencyContext||'Tidak ada.')+'\nREVIEW AGEN SEBELUMNYA:\n'+(priorReviews||'Belum ada.')+'\nImplementasikan hanya ruang lingkup tugas ini. Pertahankan fitur lain dan keluarkan berkas sesuai format.';
+      const output=await callAgent('builder',makeBuilderPrompt(text,spec,context));
+      const applied=applyAgentFiles(output);
+      if(!applied.changed.length)throw new Error('Builder tidak menghasilkan perubahan berkas yang dapat diterapkan. '+applied.errors.join(' '));
+      filesChanged=applied.changed;
+      if(applied.errors.length)activity('Direktur',applied.errors.join(' '));
+      taskResult='Berkas diterapkan: '+applied.changed.join(', ')+(applied.errors.length?'; catatan: '+applied.errors.join(' '):'');
+     }else{
+      const fileContext=Object.entries(appSourceFiles()).map(([name,source])=>'FILE '+name+'\n'+String(source).slice(0,1500)).join('\n\n').slice(0,6500);
+      const roleBrief={tester:'Tinjau kelengkapan acceptance criteria, alur interaksi, edge cases, dan testability. Jangan mengklaim sudah menjalankan test.',guardian:'Tinjau validasi input, XSS, penyimpanan, privasi, izin browser, dan batas jaringan. Jangan mengubah kode.',release:'Tinjau kesiapan rilis, kompatibilitas, dokumentasi, dan klaim yang belum diverifikasi. Jangan melakukan deploy atau tindakan eksternal.'}[task.agent];
+      const prompt='Kamu '+(AGENTS[task.agent]?.label||task.agent)+'. Ini delegated review, bukan eksekusi tool.\nMISI: '+text+'\nTUGAS: '+task.task+'\nARAH REVIEW: '+roleBrief+'\nSPESIFIKASI: '+spec.slice(0,5000)+'\nHASIL DEPENDENSI: '+(dependencyContext||'Tidak ada.')+'\nBERKAS SAAT INI:\n'+(fileContext||'(belum ada berkas)')+'\n\nKembalikan maksimal 6 temuan/rekomendasi konkret, urutkan berdasarkan risiko. Pisahkan fakta dari asumsi. Jangan menulis kode, jangan mengklaim pengujian, jangan meminta akses atau tindakan eksternal.';
+      taskResult=String(await callAgent(task.agent,prompt)).slice(0,2200);
+     }
+     return {task,status:'completed',text:taskResult,changed:filesChanged};
+    }catch(taskError){
+     return {task,status:'failed',text:friendlyError(taskError,'Delegasi'),error:taskError};
+    }
+   }));
+   for(const result of results){
+    const task=result.task;
+    delegationResults.set(task.id,{status:result.status,text:result.text});
+    if(journalRun)coreUpdateDelegationTask(S.core,journalRun.id,task.id,result.status,result.text,Date.now());
+    if(result.status==='completed'){
+     if(result.changed.length){changed.push(...result.changed);builderChanges+=result.changed.length;setAgentStatus('builder','ok',result.changed.length+' berkas · '+task.id);}
+     else setAgentStatus(task.agent,'ok','Review delegasi selesai');
+     activity(AGENTS[task.agent]?.label||task.agent,'Task '+task.id+' selesai.');
+    }else{
+     activity('Direktur','Task '+task.id+' gagal: '+result.text);
+     if(task.agent==='builder')throw result.error||new Error(result.text);
+     delegationFailed=true;setAgentStatus(task.agent,'warn','Review gagal · '+task.id);
+    }
    }
    renderCoreOverview();persist();
   }
