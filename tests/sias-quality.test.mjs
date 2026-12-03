@@ -98,6 +98,44 @@ test('quality intelligence detects mission regression from the last five outcome
   assert.ok(quality.coreSiasQualityRecommendations(snapshot).some(item => item.code === 'regression_review'));
 });
 
+test('quality intelligence orders mission evidence by timestamp before deriving trends', () => {
+  const quality = loadQuality();
+  const history = [
+    ...Array.from({ length: 5 }, (_, index) => ({ runId: 'recent-' + index, status: 'failed', at: index + 6 })),
+    ...Array.from({ length: 5 }, (_, index) => ({ runId: 'baseline-' + index, status: 'completed', at: index + 1 })),
+  ];
+  const snapshot = quality.coreSiasQualitySnapshot(makeState({ learningHistory: history }));
+  assert.equal(snapshot.sampleCount, 10);
+  assert.equal(snapshot.trend.direction, 'declining');
+  assert.equal(snapshot.trend.previousSuccessRate, 100);
+  assert.equal(snapshot.trend.recentSuccessRate, 0);
+  assert.equal(snapshot.evidenceIntegrity.validCount, 10);
+  assert.equal(snapshot.evidenceIntegrity.analyzedCount, 10);
+});
+
+test('quality intelligence deduplicates run IDs and ignores malformed evidence without mutating state', () => {
+  const quality = loadQuality();
+  const state = makeState({ learningHistory: [
+    { runId: 'm1', status: 'completed', at: 1 },
+    { runId: 'm2', status: 'completed', at: 2 },
+    { runId: 'm2', status: 'failed', at: 3 },
+    { runId: 'm3', status: 'completed', at: 4 },
+    { status: 'completed', at: 5 },
+  ] });
+  const before = JSON.stringify(state);
+  const snapshot = quality.coreSiasQualitySnapshot(state);
+  assert.equal(snapshot.sampleCount, 3);
+  assert.equal(snapshot.completedCount, 2);
+  assert.equal(snapshot.failedCount, 1);
+  assert.equal(snapshot.missionSuccessRate, 67);
+  assert.deepEqual(snapshot.evidenceIntegrity, {
+    sourceCount: 5, validCount: 3, duplicateCount: 1, invalidCount: 1,
+    truncatedCount: 0, analyzedCount: 3,
+  });
+  assert.ok(quality.coreSiasQualityRecommendations(snapshot).some(item => item.code === 'quality_evidence_integrity_review'));
+  assert.equal(JSON.stringify(state), before);
+});
+
 test('quality intelligence flags low-reliability agents and returns bounded role-specific advice', () => {
   const quality = loadQuality();
   const snapshot = quality.coreSiasQualitySnapshot(makeState({
@@ -139,7 +177,8 @@ test('quality intelligence respects the existing SIAS disabled switch', () => {
 
 test('quality intelligence is integrated into the existing minimal SIAS panel', () => {
   assert.match(html, /id="coreSiasQualityList"/);
-  assert.match(html, /Autonomous Quality Intelligence/);
+  assert.match(html, /Autonomous Quality Intelligence · v0\.0\.0\.3/);
+  assert.match(html, /Integritas bukti:/);
   assert.match(html, /coreSiasQualitySnapshot\(S\.core/);
   assert.match(html, /coreSiasQualityRecommendations\(/);
 });
