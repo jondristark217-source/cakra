@@ -1097,7 +1097,6 @@ function initCakraCoreUi(){
  renderCoreOverview();
 }
 S.core=coreNormalizeState(S.core);
-if(S.core.activeRunId){const interrupted=coreInterruptActiveMission(S.core,'Halaman dimuat ulang sebelum misi selesai.',Date.now());if(interrupted){coreRecordEvent('Core','Pemulihan: misi "'+interrupted.mission.slice(0,90)+'" terputus pada tahap '+interrupted.currentStage+'. Tidak dijalankan ulang otomatis.','recovery');persist();}}
 const PERSONAL_AGENTS=[{key:'architect',name:'Bima',role:'Arsitek'},{key:'builder',name:'Laras',role:'Pembangun'},{key:'tester',name:'Raka',role:'Penguji'},{key:'guardian',name:'Danu',role:'Penjaga'},{key:'release',name:'Sekar',role:'Perilis'},{key:'report',name:'Nadi',role:'Laporan'}];
 const PERSONALITY={architect:'Tenang, visioner, runut; kelemahan: terlalu lama merencanakan.',builder:'Cekatan, ceria, praktis; kadang terburu-buru.',tester:'Skeptis tapi adil, teliti, dan sulit puas.',guardian:'Waspada, tegas, protektif, irit bicara; kadang curiga berlebihan.',release:'Rapi, tepat waktu, hangat, dan cerewet soal hal kecil.',report:'Jujur, ringkas, angka dulu, dan kurang basa-basi.'};
 S.amem=S.amem&&typeof S.amem==='object'?S.amem:{};PERSONAL_AGENTS.forEach(a=>{S.amem[a.key]=Array.isArray(S.amem[a.key])?S.amem[a.key].filter(x=>typeof x==='string').map(x=>x.slice(0,160)).slice(-12):[]});
@@ -1129,6 +1128,7 @@ let openAiConfig={proxy:'',quick:'gpt-6-luna',default:'gpt-6.2-sol',complex:'gpt
 try{const o=JSON.parse(storeGet(OPENAI_KEY)||'null');if(o&&typeof o==='object')openAiConfig={...openAiConfig,...o}}catch(e){}
 openAiConfig.proxy=String(openAiConfig.proxy||'').trim().replace(/\/+$/,'');openAiConfig.quick=String(openAiConfig.quick||'gpt-6-luna');openAiConfig.default=String(openAiConfig.default||'gpt-6.2-sol');openAiConfig.complex=String(openAiConfig.complex||'gpt-6.2-astra');openAiConfig.active=!!openAiConfig.active&&!!openAiConfig.proxy;
 const current=()=>S.projects[S.cur];
+if(S.core.activeRunId){const interrupted=coreInterruptActiveMission(S.core,'Halaman dimuat ulang sebelum misi selesai.',Date.now());if(interrupted){coreRecordEvent('Core','Pemulihan: misi "'+interrupted.mission.slice(0,90)+'" terputus pada tahap '+interrupted.currentStage+'. Tidak dijalankan ulang otomatis.','recovery');persist();}}
 function persist(){
  try{
   const durable=storeSet(STORAGE_KEY,JSON.stringify(S));
