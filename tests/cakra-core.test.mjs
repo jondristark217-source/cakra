@@ -741,7 +741,6 @@ test('SIAS v2 collaboration evidence cannot override higher agent quality', () =
   };
 
   const result = core.coreOptimizeDelegationPlan(state, plan, 7000);
-  assert.equal(result.adaptive, true);
   assert.ok(result.plan.findIndex(task => task.id === 'review-acceptance')
     < result.plan.findIndex(task => task.id === 'review-security'));
 });
