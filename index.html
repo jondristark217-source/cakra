@@ -1126,14 +1126,20 @@ function coreOptimizeDelegationPlan(state,rawPlan,now=Date.now()){
     if(other.dependsOn.includes(task.id)){const pair=coreSiasPairScore(state,task.agent,other.agent);if(pair.qualified)handoffs.push(pair)}
     else if(task.dependsOn.includes(other.id)){const pair=coreSiasPairScore(state,other.agent,task.agent);if(pair.qualified)handoffs.push(pair)}
    });
-   if(!handoffs.length){priorities.set(task.id,ownAdjusted);return}
-   crossAgentSignals+=handoffs.length;
-   const pairScore=handoffs.reduce((sum,item)=>sum+item.score,0)/handoffs.length;
-   const pairConfidence=handoffs.reduce((sum,item)=>sum+item.confidence,0)/handoffs.length;
-   const pairAdjusted=pairScore*(0.5+pairConfidence*0.5);
-   priorities.set(task.id,ownAdjusted*0.7+pairAdjusted*0.3);
+   let pairPriority=50;
+   if(handoffs.length){
+    crossAgentSignals+=handoffs.length;
+    const pairScore=handoffs.reduce((sum,item)=>sum+item.score,0)/handoffs.length;
+    const pairConfidence=handoffs.reduce((sum,item)=>sum+item.confidence,0)/handoffs.length;
+    pairPriority=50+(pairScore-50)*pairConfidence;
+   }
+   priorities.set(task.id,{agent:ownAdjusted,collaboration:pairPriority});
   });
-  ready.sort((a,b)=>priorities.get(b.id)-priorities.get(a.id)||originalIndex.get(a.id)-originalIndex.get(b.id));
+  ready.sort((a,b)=>{
+   const left=priorities.get(a.id),right=priorities.get(b.id);
+   const qualityDifference=right.agent-left.agent;
+   return Math.abs(qualityDifference)>0.0001?qualityDifference:right.collaboration-left.collaboration||originalIndex.get(a.id)-originalIndex.get(b.id);
+  });
   const next=ready[0];ordered.push(next);
   baseline.forEach(task=>{if(task.dependsOn.includes(next.id))indegree.set(task.id,indegree.get(task.id)-1)});
  }
