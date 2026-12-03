@@ -1776,6 +1776,7 @@ test('SIAS v8 prompt and minimal dashboard expose advisory assessments through s
   const core = loadCore();
   const state = core.coreNormalizeState({});
   assert.match(core.coreSiasDeliberationPrompt('builder', 'mission-v8'), /SIAS8_ASSESSMENT/);
+  assert.doesNotMatch(core.coreSiasDeliberationPrompt('builder', 'mission-v8'), /sk-[A-Za-z0-9_-]{24,}/);
   assert.match(core.coreSiasDeliberationPrompt('guardian', 'mission-v8'), /safety|keselamatan/i);
   assert.match(core.coreSiasDeliberationPrompt('architect', 'mission-v8'), /tidak ikut/i);
   assert.equal(core.coreSiasDeliberationContext(state, 'builder', 'missing-run').includes('otoritas'), true);
