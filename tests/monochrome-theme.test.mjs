@@ -69,13 +69,24 @@ test('Liquid Glass tiers have blur-safe fallbacks and motion remains accessible'
 });
 
 test('GPU quality degrades and recovers from measured FPS with hysteresis', () => {
-  assert.match(html, /function officeAdaptQuality\\(fps\\)/);
-  assert.match(html, /lowFpsSamples/);
-  assert.match(html, /highFpsSamples/);
-  assert.match(html, /officeAdaptQuality\\(office\\.fps\\)/);
-  assert.match(html, /renderer\\.setPixelRatio\\(q\\.pixelRatio\\)/);
-  assert.match(html, /Math\\.min\\(Number\\(window\\.devicePixelRatio\\)/);
+  assert.ok(html.includes('function officeAdaptQuality(fps){'));
+  assert.ok(html.includes('lowFpsSamples'));
+  assert.ok(html.includes('highFpsSamples'));
+  assert.ok(html.includes('officeAdaptQuality(office.fps)'));
+  assert.ok(html.includes('renderer.setPixelRatio(q.pixelRatio)'));
+  assert.ok(html.includes('Math.min(Number(window.devicePixelRatio)'));
 });
+
+test('the 3D animation loop pauses decorative motion for reduced-motion users', () => {
+  const start = html.indexOf('function officeAnimate(){');
+  const end = html.indexOf('function officeVisibility(){', start);
+  assert.ok(start >= 0 && end > start, '3D animation loop must exist');
+  const animate = html.slice(start, end);
+  assert.ok(animate.includes('prefers-reduced-motion: reduce'));
+  assert.ok(animate.includes('if(!reduceMotion){'));
+  assert.ok(animate.includes('office.renderer.render'));
+});
+
 
 test('the 3D animation loop pauses decorative motion for reduced-motion users', () => {
   const start = html.indexOf('function officeAnimate(){');
