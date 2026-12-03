@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Test Cakra Core orchestration, shared context, and approval policy
+        run: node --test tests/cakra-core.test.mjs
+
       - name: Test Cakra motion graphics and reduced-motion support
         run: node --test tests/ui-motion.test.mjs
 
