@@ -221,9 +221,7 @@ test('mission journal creates a bounded, ordered execution record with a durable
   assert.equal(run.status, 'running');
   assert.equal(run.currentStage, 'architect');
   assert.equal(state.activeRunId, run.id);
-  assert.deepEqual(run.stages.map(stage => stage.id), [
-    'architect', 'builder', 'tester', 'guardian', 'release', 'report'
-  ]);
+  assert.equal(run.stages.map(stage => stage.id).join(','), 'architect,builder,tester,guardian,release,report');
   assert.ok(run.stages.every(stage => stage.status === 'pending' && stage.attempts === 0));
 });
 
@@ -279,4 +277,23 @@ test('an active mission is marked interrupted after reload and is never resumed 
   assert.equal(state.status, 'attention');
   assert.equal(state.missionRuns[0].currentStage, 'builder');
   assert.equal(core.coreInterruptActiveMission(state, 'again', 5300), null);
+});
+
+
+test('mission journal normalization bounds history and validates active pointers', () => {
+  const core = loadCore();
+  const runs = Array.from({ length: 30 }, (_, index) => ({
+    id: 'run-' + index,
+    mission: 'Mission ' + index,
+    status: 'completed',
+    currentStage: 'report',
+    stages: [{ id: 'architect', status: 'completed', attempts: 99 }],
+  }));
+  const state = core.coreNormalizeState({ missionRuns: runs, activeRunId: 'missing' });
+
+  assert.equal(state.missionRuns.length, 24);
+  assert.equal(state.missionRuns[0].id, 'run-6');
+  assert.equal(state.activeRunId, null);
+  assert.equal(state.missionRuns[0].stages[0].attempts, 10);
+  assert.equal(state.missionRuns[0].stages[1].status, 'pending');
 });
