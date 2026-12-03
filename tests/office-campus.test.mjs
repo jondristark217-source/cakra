@@ -214,6 +214,7 @@ test('starts the 3D loader without waiting for a foreground animation frame', ()
     $: id => id === 'officeLoading' ? { textContent: '', classList: { remove() {} } } : {},
     document: { createElement: () => ({}) },
     officeHasWebGL: () => true,
+    officeFallbackBuild() {},
     officeLoadThree(sources) { this.loaded = sources; },
     requestAnimationFrame() { assert.fail('3D loader must not wait for requestAnimationFrame'); }
   };
