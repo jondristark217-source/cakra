@@ -957,7 +957,7 @@ function coreValidateDelegationPlan(raw){
   if(dependsOn.length>6||new Set(dependsOn).size!==dependsOn.length||dependsOn.includes(id))return null;
   ids.add(id);tasks.push({id,agent,task,dependsOn,status:'pending',result:''});
  }
- if(tasks.some(task=>task.dependsOn.some(id=>!ids.has(id))))return null;
+ if(tasks.some(task=>task.dependsOn.some(id=>!ids.has(id)))||!tasks.some(task=>task.agent==='builder'))return null;
  return coreOrderDelegationTasks(tasks);
 }
 function coreDefaultDelegationPlan(){
