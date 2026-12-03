@@ -1808,7 +1808,7 @@ function applyAgentFiles(output){const text=String(output);let changed=[],errors
 function parseAppName(spec){const m=String(spec).match(/^\s*Nama aplikasi\s*:\s*(.+)$/im);return m?m[1].trim().replace(/^['"“”]|['"“”]$/g,'').slice(0,60):''}
 function empireSystemPrompt(){return S.design?EMPIRE_RULES:'Design System Empire nonaktif. Tetap prioritaskan hierarki visual, aksesibilitas, dan keterbacaan.'}
 function missionPromptIntro(userMission){const relevantSkills=(S.skills||[]).filter(x=>x.agent==='all'||x.agent==='builder'||x.agent==='architect').slice(-10).map(x=>'- '+x.name+': '+x.content).join('\n');const explicitMemory=(S.userMemory||[]).slice(-30).map(x=>'- ['+x.category+'] '+x.text).join('\n');return `${PIPE_RULES}\n\nMEMORI PENGGUNA YANG TERSIMPAN (hanya fakta eksplisit):\n${explicitMemory||'(belum ada)'}\nSKILL RELEVAN:\n${relevantSkills||'(belum ada)'}\n\nMISI PENGGUNA:\n${userMission}\n\nMUTU AI: ${S.mutu}. DESIGN SYSTEM EMPIRE: ${S.design?'aktif':'mati'}. MAKSIMUM PERBAIKAN OTOMATIS: ${S.fix}.\n${empireSystemPrompt()}\n\nPELAJARAN DARI MISI SEBELUMNYA:\n${(S.lessons||[]).slice(-12).map(x=>'- '+(typeof x==='string'?x:x.text||'')).join('\n')||'(belum ada)'}\n\nJangan membuat asumsi tanpa mencatatnya. Semua keputusan teknis dibuat sendiri, jangan bertanya kepada pengguna.`}
-function makeArchitecturePrompt(mission){return \`Kamu Bima-Arsitek. Susun spesifikasi implementasi untuk misi ini. Keluaran maksimal 220 kata sebelum blok tests. Putuskan sendiri aspek teknis, desain, dan keamanan. Wajib gunakan judul baris berikut secara eksplisit: Nama aplikasi, Tujuan, Fitur inti (maksimal 6), Layar dan alur, Data, Keputusan teknis, Titik rawan keamanan, Rencana file (maksimal 5 file, maksimal 350 baris/file), Diferensiasi, Risiko komoditas (tinggi/sedang/rendah).
+function makeArchitecturePrompt(mission){return `Kamu Bima-Arsitek. Susun spesifikasi implementasi untuk misi ini. Keluaran maksimal 220 kata sebelum blok tests. Putuskan sendiri aspek teknis, desain, dan keamanan. Wajib gunakan judul baris berikut secara eksplisit: Nama aplikasi, Tujuan, Fitur inti (maksimal 6), Layar dan alur, Data, Keputusan teknis, Titik rawan keamanan, Rencana file (maksimal 5 file, maksimal 350 baris/file), Diferensiasi, Risiko komoditas (tinggi/sedang/rendah).
 
 Setelah itu tulis <<<TESTS>>> lalu JSON array 4-8 langkah uji akseptasi. Bentuk yang sah: {"do":"fill","sel":"[data-testid=contoh]","val":"teks"}, {"do":"click","sel":"[data-testid=contoh]","safe":true}, {"do":"wait","ms":300}, {"expect":"exists","sel":"..."}, {"expect":"text","sel":"...","has":"..."}, {"expect":"count","sel":"...","min":2}. Semua selektor wajib memakai data-testid. Akhiri blok dengan <<<ENDTESTS>>>.
 
@@ -1816,7 +1816,7 @@ Setelahnya tulis <<<DELEGATION>>> lalu JSON object {"tasks":[{"id":"implement-co
 
 Jangan menulis kode sumber pada tahap perencanaan. Jangan menambahkan role atau tool baru.
 
-\${missionPromptIntro(mission)}\`}
+\${missionPromptIntro(mission)}`}
 
 function makeDelegationTaskPrompt(task,mission,spec,priorResults){
  const labels={architect:'Bima-Arsitek',tester:'Raka-Penguji',guardian:'Danu-Penjaga'};
