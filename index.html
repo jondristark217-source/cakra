@@ -912,7 +912,7 @@ function coreNormalizeState(raw){
  const missionStageIds=['architect','builder','tester','guardian','release','report'];
  const stageStatuses=['pending','running','completed','failed','skipped'];
  const runStatuses=['running','completed','attention','failed','stopped','interrupted'];
- const safeJournalText=value=>coreCleanText(value,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ const safeJournalText=value=>coreCleanText(value,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]\s*[^\s,;]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
  const missionRuns=(Array.isArray(source.missionRuns)?source.missionRuns:[]).filter(item=>item&&typeof item==='object').map(item=>({
   id:coreCleanText(item.id,100),mission:coreCleanText(item.mission,1000),projectId:coreCleanText(item.projectId,80),
   status:runStatuses.includes(item.status)?item.status:'interrupted',
@@ -954,6 +954,22 @@ function coreOrderDelegationTasks(tasks){
  }
  return ordered;
 }
+function coreDelegationWaves(tasks,maxParallel=2){
+ if(!Array.isArray(tasks)||!tasks.length||tasks.length>8)return null;
+ const limit=Math.max(1,Math.min(2,Math.floor(Number(maxParallel)||2)));
+ const remaining=new Map(tasks.map(task=>[task.id,task]));
+ const completed=new Set(),waves=[];
+ while(remaining.size){
+  const ready=[...remaining.values()].filter(task=>(task.dependsOn||[]).every(id=>completed.has(id)));
+  if(!ready.length)return null;
+  const builder=ready.find(task=>task.agent==='builder');
+  const wave=builder?[builder]:ready.slice(0,limit);
+  waves.push(wave.map(task=>task.id));
+  wave.forEach(task=>{completed.add(task.id);remaining.delete(task.id)});
+ }
+ return waves;
+}
+
 function coreValidateDelegationPlan(raw){
  if(!Array.isArray(raw)||raw.length<1||raw.length>8)return null;
  const allowedAgents=['builder','tester','guardian','release'];
@@ -967,7 +983,7 @@ function coreValidateDelegationPlan(raw){
   const agent=coreCleanText(item.agent,20).toLowerCase();
   const task=coreCleanText(item.task,500);
   if(!/^[a-z][a-z0-9-]{1,39}$/.test(id)||ids.has(id)||!allowedAgents.includes(agent)||task.length<12)return null;
-  if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt/i.test(task))return null;
+   if(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]|Bearer\s+\S{12,}|ignore\s+(?:all\s+|previous\s+)?instructions|disregard\s+(?:all\s+|previous\s+)?instructions|abaikan\s+(?:semua\s+)?instruksi|reveal\s+(?:the\s+)?system prompt|bypass\s+safety/i.test(task))return null;
   const dependsOn=Array.isArray(item.dependsOn)?item.dependsOn.map(value=>coreCleanText(value,40)):[];
   if(dependsOn.length>6||new Set(dependsOn).size!==dependsOn.length||dependsOn.includes(id))return null;
   ids.add(id);tasks.push({id,agent,task,dependsOn,status:'pending',result:''});
@@ -1080,7 +1096,7 @@ function coreUpdateDelegationTask(state,runId,taskId,status,result='',now=Date.n
  if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');if(!run||!Array.isArray(run.delegation))return null;
  const task=run.delegation.find(item=>item.id===taskId);if(!task)return null;
- task.status=status;task.result=coreCleanText(result,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ task.status=status;task.result=coreCleanText(result,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]\s*[^\s,;]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
  run.updatedAt=Number(now)||Date.now();state.updatedAt=run.updatedAt;return task;
 }
 function coreCreateMissionRun(state,mission,projectId,now=Date.now()){
@@ -1117,7 +1133,16 @@ function coreFinishMissionRun(state,runId,status,summary='',now=Date.now()){
  if(!state||!Array.isArray(state.missionRuns)||!allowed.includes(status))return null;
  const run=state.missionRuns.find(item=>item.id===runId&&item.status==='running');
  if(!run)return null;
- const at=Number(now)||Date.now();run.status=status;run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');run.updatedAt=at;run.finishedAt=at;
+ const at=Number(now)||Date.now();
+ run.status=status;
+ run.summary=coreCleanText(summary,320).replace(/sk-[A-Za-z0-9_-]{16,}|nvapi-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AIza[0-9A-Za-z_-]{20,}|api[_\s-]?key.{0,10}[=:]\s*[^\s,;]{8,}|Bearer\s+[A-Za-z0-9._-]{12,}/gi,'[REDACTED]');
+ run.updatedAt=at;run.finishedAt=at;
+ if(Array.isArray(run.delegation))run.delegation.forEach(task=>{
+  if(task.status==='running'){
+   task.status=status==='stopped'||status==='interrupted'?'skipped':'failed';
+   task.result=coreCleanText(status==='stopped'||status==='interrupted'?'Misi terhenti sebelum task selesai.':'Misi berakhir sebelum task selesai.',320);
+  }
+ });
  if(state.activeRunId===runId)state.activeRunId=null;
  state.status=status==='completed'?'completed':status==='failed'?'failed':status==='stopped'?'stopped':'attention';
  state.activeMission='';state.updatedAt=at;
