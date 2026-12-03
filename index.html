@@ -948,6 +948,8 @@ function coreValidateDelegationPlan(raw){
  const tasks=[];
  for(const item of raw){
   if(!item||typeof item!=='object'||Array.isArray(item))return null;
+  if(typeof item.id!=='string'||item.id.length>40||typeof item.agent!=='string'||typeof item.task!=='string'||item.task.length>500)return null;
+  if(item.dependsOn!==undefined&&!Array.isArray(item.dependsOn))return null;
   const id=coreCleanText(item.id,40);
   const agent=coreCleanText(item.agent,20).toLowerCase();
   const task=coreCleanText(item.task,500);
