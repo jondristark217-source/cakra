@@ -896,13 +896,13 @@ const $=id=>document.getElementById(id);
 // Cakra berjalan mandiri; unduhan memakai API browser standar.
 const memStore=new Map();
 const sessionMemStore=new Map();
-function storeGet(key){try{const v=localStorage.getItem(key);return v===null?memStore.get(key)??null:v}catch(e){return memStore.get(key)??null}}
+function storeGet(key){if(memStore.has(key))return memStore.get(key)??null;try{return localStorage.getItem(key)}catch(e){return null}}
 function storeSet(key,value){const s=String(value);memStore.set(key,s);try{localStorage.setItem(key,s);return true}catch(e){return false}}
 function storeProviderConfig(key,value,label){const durable=storeSet(key,JSON.stringify(value));if(!durable){toast(label+' tersimpan sementara di memori dan hanya tersedia selama halaman ini terbuka karena browser menolak penyimpanan permanen.','error');return false}return true}
-function storeRemove(key){memStore.delete(key);try{localStorage.removeItem(key)}catch(e){}}
-function sessionGet(key){try{const value=sessionStorage.getItem(key);return value===null?sessionMemStore.get(key)??null:value}catch(e){return sessionMemStore.get(key)??null}}
+function storeRemove(key){try{localStorage.removeItem(key);memStore.delete(key)}catch(e){memStore.set(key,null)}}
+function sessionGet(key){if(sessionMemStore.has(key))return sessionMemStore.get(key)??null;try{return sessionStorage.getItem(key)}catch(e){return null}}
 function sessionSet(key,value){const text=String(value);sessionMemStore.set(key,text);try{sessionStorage.setItem(key,text);return true}catch(e){return false}}
-function sessionRemove(key){sessionMemStore.delete(key);try{sessionStorage.removeItem(key)}catch(e){}}
+function sessionRemove(key){try{sessionStorage.removeItem(key);sessionMemStore.delete(key)}catch(e){sessionMemStore.set(key,null)}}
 function uid(){return 'p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)}
 const starter={
  'index.html':'<!doctype html>\n<html lang="id">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>Proyek 1</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <main class="app">\n    <h1>Halo dunia 👋</h1>\n    <p>Klik tombol:</p>\n    <button id="counter">Hitung: 0</button>\n  </main>\n  <script src="app.js"><\/script>\n</body>\n</html>',
