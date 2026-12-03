@@ -1669,9 +1669,7 @@ test('SIAS v8 rejects malformed, duplicate, wrong-task, and non-terminal assessm
   staleBuilder.finishedAt = 0;
   staleTester.status = 'completed';
   staleTester.finishedAt = 15002;
-  assert.equal(core.coreSiasDeliberationAssessment
-    ? core.coreSiasDeliberationAssessment({ taskId: staleTester.id, stance: 'supports_outcome', summary: 'Stale evidence', evidenceTaskIds: [staleBuilder.id], concerns: [] }, staleFixture.run.delegation)
-    : core.coreNormalizeSiasDeliberationAssessment({ taskId: staleTester.id, stance: 'supports_outcome', summary: 'Stale evidence', evidenceTaskIds: [staleBuilder.id], concerns: [] }, staleFixture.run.delegation),
+  assert.equal(core.coreNormalizeSiasDeliberationAssessment({ taskId: staleTester.id, stance: 'supports_outcome', summary: 'Stale evidence', evidenceTaskIds: [staleBuilder.id], concerns: [] }, staleFixture.run.delegation),
     null, 'a terminal-looking task without a trusted completion timestamp is not evidence');
 });
 
