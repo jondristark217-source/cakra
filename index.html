@@ -1282,12 +1282,18 @@ function coreSiasOrchestrationAdvance(state,runId,now=Date.now()){
  if(!validated||validated.length!==run.delegation.length)return halted('delegation_plan_invalid');
  const orchestration=run.orchestration;
  const byId=new Map(run.delegation.map(task=>[task.id,task]));
- const blocked=run.delegation.filter(task=>task.status==='pending'&&(task.dependsOn||[]).some(id=>['failed','skipped'].includes(byId.get(id)?.status)));
- blocked.forEach(task=>{
-  const dependencies=(task.dependsOn||[]).filter(id=>['failed','skipped'].includes(byId.get(id)?.status));
-  coreUpdateDelegationTask(state,runId,task.id,'skipped','Dilewati karena dependensi gagal atau dilewati: '+dependencies.join(', '),at);
- });
- if(blocked.length)orchestration.blockedTaskIds=[...new Set([...(orchestration.blockedTaskIds||[]),...blocked.map(task=>task.id)])].slice(-8);
+ const blockedTaskIds=[];let propagated=true;
+ while(propagated){
+  propagated=false;
+  run.delegation.forEach(task=>{
+   if(task.status!=='pending')return;
+   const dependencies=(task.dependsOn||[]).filter(id=>['failed','skipped'].includes(byId.get(id)?.status));
+   if(!dependencies.length)return;
+   const skipped=coreUpdateDelegationTask(state,runId,task.id,'skipped','Dilewati karena dependensi gagal atau dilewati: '+dependencies.join(', '),at);
+   if(skipped){blockedTaskIds.push(task.id);propagated=true;}
+  });
+ }
+ if(blockedTaskIds.length)orchestration.blockedTaskIds=[...new Set([...(orchestration.blockedTaskIds||[]),...blockedTaskIds])].slice(-8);
  const running=run.delegation.filter(task=>task.status==='running');
  if(running.length){
   orchestration.status='running';orchestration.lastDecision='waiting_for_running_tasks';orchestration.updatedAt=at;run.orchestration=orchestration;
