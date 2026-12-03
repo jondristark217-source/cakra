@@ -57,7 +57,7 @@ test('keeps the scene responsive and throttles low-power animation without remov
 });
 
 test('preserves the WebGL fallback for devices without a working 3D context', () => {
-  assert.match(html, /function officeFallbackBuild\(/);
+  assert.ok(html.includes("function officeFallbackBuild(reason='Mode visual alternatif aktif.',options={})"));
   assert.match(html, /function officeHasWebGL\(/);
   assert.match(html, /WebGL tidak tersedia di browser\/perangkat ini/);
   assert.match(html, /id='office2dFallback'/);
