@@ -123,7 +123,7 @@ test('project IDs inherited from Object.prototype cannot become the active proje
       projects: {
         'fallback-project': {
           name: 'Fallback',
-          files: { 'index.html': '<!doctype html>' },
+          files: { 'index.html': '<!doctype html>', '../escape.js': 'bad', 'folder/file.js': 'bad', 'invalid.txt': 7 },
           chat: [], versions: [], meta: {}, spec: '', tests: []
         }
       }
@@ -162,4 +162,5 @@ test('project IDs inherited from Object.prototype cannot become the active proje
   assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].chat)), [], 'invalid chat records must be discarded');
   assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].versions)), [], 'invalid snapshots must be discarded');
   assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].meta)), {}, 'metadata must be a plain record');
+  assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].files)), { 'index.html': '<!doctype html>' }, 'unsafe file paths and non-text file contents must be discarded');
 });
