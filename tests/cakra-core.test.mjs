@@ -88,6 +88,8 @@ function loadCore() {
     'coreOrderDelegationTasks',
     'coreSetDelegationPlan',
     'coreUpdateDelegationTask',
+    'coreDefaultDelegationPlan',
+    'extractDelegationPlan',
   ];
   const declarations = names.map(extractFunction).join('\n');
   const context = vm.createContext({ Date, Math, JSON, Array, Object, String, Number, Boolean });
@@ -369,4 +371,19 @@ test('delegation plans and task outcomes persist in the mission journal', () => 
   const restored = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.missionRuns[0].delegation[0].status, 'completed');
   assert.match(restored.missionRuns[0].delegation[0].result, /REDACTED/);
+});
+
+
+test('architect delegation block is parsed and malformed plans fall back to a safe default graph', () => {
+  const core = loadCore();
+  const parsed = core.extractDelegationPlan('Spec\n<<<DELEGATION>>>\n' + JSON.stringify([
+    { id: 'build', agent: 'builder', task: 'Implement the approved application architecture.' },
+    { id: 'security', agent: 'guardian', task: 'Review storage and input handling.', dependsOn: ['build'] },
+  ]) + '\n<<<ENDDELEGATION>>>');
+  assert.equal(parsed.length, 2);
+  assert.equal(core.extractDelegationPlan('<<<DELEGATION>>> {not json} <<<ENDDELEGATION>>>'), null);
+  const fallback = core.coreDefaultDelegationPlan();
+  assert.ok(fallback.some(task => task.agent === 'builder'));
+  assert.ok(fallback.some(task => task.agent === 'tester'));
+  assert.ok(fallback.some(task => task.agent === 'guardian'));
 });
