@@ -164,3 +164,39 @@ test('project IDs inherited from Object.prototype cannot become the active proje
   assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].meta)), {}, 'metadata must be a plain record');
   assert.deepEqual(JSON.parse(JSON.stringify(damaged.projects['safe-project'].files)), { 'index.html': '<!doctype html>' }, 'unsafe file paths and non-text file contents must be discarded');
 });
+
+
+test('memory fallbacks shadow stale browser storage after failed writes and removals', () => {
+  const names = ['storeGet', 'storeSet', 'storeRemove', 'sessionGet', 'sessionSet', 'sessionRemove'];
+  const helpers = names.map(name => {
+    const match = html.match(new RegExp('function ' + name + '\\\\([^)]*\\\\)\\\\{[^\\\\n]*\\\\}'));
+    assert.ok(match, name + ' must exist');
+    return match[0];
+  });
+  const persisted = new Map([['app', 'old'], ['session', 'old-session']]);
+  const context = {
+    memStore: new Map(),
+    sessionMemStore: new Map(),
+    localStorage: {
+      getItem: key => persisted.has(key) ? persisted.get(key) : null,
+      setItem: () => { throw new Error('quota exceeded'); },
+      removeItem: () => { throw new Error('storage blocked'); }
+    },
+    sessionStorage: {
+      getItem: key => persisted.has(key) ? persisted.get(key) : null,
+      setItem: () => { throw new Error('quota exceeded'); },
+      removeItem: () => { throw new Error('storage blocked'); }
+    }
+  };
+  vm.runInNewContext(helpers.join('\\n') + ';globalThis.storageApi = {' + names.join(',') + '};', context);
+
+  assert.equal(context.storageApi.storeSet('app', 'new'), false);
+  assert.equal(context.storageApi.storeGet('app'), 'new', 'pending memory value must shadow stale localStorage');
+  context.storageApi.storeRemove('app');
+  assert.equal(context.storageApi.storeGet('app'), null, 'failed removal must leave an in-memory tombstone');
+
+  assert.equal(context.storageApi.sessionSet('session', 'new-session'), false);
+  assert.equal(context.storageApi.sessionGet('session'), 'new-session', 'pending memory value must shadow stale sessionStorage');
+  context.storageApi.sessionRemove('session');
+  assert.equal(context.storageApi.sessionGet('session'), null, 'failed session removal must leave an in-memory tombstone');
+});
