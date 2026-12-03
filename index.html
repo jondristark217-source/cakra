@@ -1545,14 +1545,14 @@ function coreSiasDeliberationEvaluate(candidates,delegation=[],runStatus='runnin
   options.sort((a,b)=>b.at-a.at||(order.get(b.taskId)??-1)-(order.get(a.taskId)??-1)||a.taskId.localeCompare(b.taskId));
   selected.push(options[0]);
  });
- const concerns=selected.flatMap(item=>item.concerns.map(concern=>({agent:item.agent,taskId:item.taskId,code:concern.code,severity:concern.severity,summary:concern.summary})));
+ const allConcerns=selected.flatMap(item=>item.concerns.map(concern=>({agent:item.agent,taskId:item.taskId,code:concern.code,severity:concern.severity,summary:concern.summary})));const priorityConcerns=allConcerns.filter(item=>item.agent==='guardian'&&item.code==='safety'&&['medium','high'].includes(item.severity));const concerns=[...priorityConcerns,...allConcerns.filter(item=>!priorityConcerns.includes(item))].slice(0,6);const hasGuardianSafetyDissent=priorityConcerns.length>0;
  const participantCount=selected.length,supportCount=selected.filter(item=>item.stance==='supports_outcome').length;
  const agreementPercent=participantCount?Math.round(supportCount*100/participantCount):0,evidenceReferenceCount=selected.reduce((sum,item)=>sum+item.evidenceTaskIds.length,0);
  let status=participantCount?'collecting':'not_started',evaluatedAt=0;
  if(terminal.includes(runStatus)){
   evaluatedAt=at;
   if(participantCount<3)status='insufficient_evidence';
-  else if(selected.some(item=>item.agent==='guardian'&&item.concerns.some(concern=>concern.code==='safety'&&['medium','high'].includes(concern.severity))))status='safety_dissent';
+  else if(hasGuardianSafetyDissent)status='safety_dissent';
   else if(supportCount*100>=participantCount*75)status='consensus';
   else status='contested';
  }else if(runStatus!=='running'){status='excluded';evaluatedAt=at;}

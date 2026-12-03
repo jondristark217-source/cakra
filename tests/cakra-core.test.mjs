@@ -1693,8 +1693,9 @@ test('SIAS v8 counts abstentions in the denominator and marks weak agreement con
 test('SIAS v8 preserves Guardian safety dissent even when all roles support the outcome', () => {
   const core = loadCore();
   const { run, submit } = makeSiasV8Fixture(core);
-  submit('builder');
-  submit('tester');
+  const repeatedConcerns = Array.from({ length: 6 }, (_, index) => ({ code: 'quality', severity: 'low', summary: 'Quality note ' + index }));
+  submit('builder', 'supports_outcome', { concerns: repeatedConcerns });
+  submit('tester', 'supports_outcome', { concerns: repeatedConcerns });
   submit('guardian', 'supports_outcome', {
     concerns: [{ code: 'safety', severity: 'medium', summary: 'Approval boundary remains unclear.' }]
   });
@@ -1702,6 +1703,7 @@ test('SIAS v8 preserves Guardian safety dissent even when all roles support the 
   const result = core.coreSiasDeliberationEvaluate(run.deliberation.candidates, run.delegation, 'completed', 18000);
   assert.equal(result.status, 'safety_dissent');
   assert.equal(result.supportCount, 4);
+  assert.equal(result.concerns.length, 6, 'mission concern list must stay within the fixed bound');
   assert.equal(result.concerns[0].agent, 'guardian');
   assert.equal(result.concerns[0].code, 'safety');
 });
