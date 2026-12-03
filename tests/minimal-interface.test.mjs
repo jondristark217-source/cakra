@@ -257,3 +257,12 @@ test('project selection recovers when saved project state is empty or has a stal
   assert.equal(context.S.cur, 'recovered');
   assert.match(html, /function renderProjectControls\(\)\{ensureProjectSelection\(\);/);
 });
+
+
+test('boot isolates project rendering and accessibility enhancements from app startup', () => {
+  assert.match(html, /runOptionalInitializer\('Pemilih proyek',renderProjectControls/);
+  assert.match(html, /runOptionalInitializer\('Boot aplikasi',init/);
+  assert.match(html, /runOptionalInitializer\('Observer ikon'/);
+  assert.match(html, /runOptionalInitializer\('Editor',loadEditor/);
+  assert.match(html, /runOptionalInitializer\('Preview',reloadPreview/);
+});
