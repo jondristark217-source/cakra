@@ -41,7 +41,7 @@ test('supports focus targets for the campus, all six agents, and four studio dis
 
 test('selects a GPU budget and caps renderer pixel ratio for mobile devices', () => {
   assert.match(html, /function officeQualityTier\(/);
-  assert.match(html, /pixelRatio:[^,}]*1\.15/);
+  assert.match(html, /pixelRatio:\s*Math\.min\(dpr,lowPower\?1\.15:1\.65\)/);
   assert.match(html, /fpsLimit:[^,}]*30/);
   assert.match(html, /office\.quality=officeQualityTier\(\)/);
   assert.match(html, /office\.renderer\.setPixelRatio\(office\.quality\.pixelRatio\)/);
