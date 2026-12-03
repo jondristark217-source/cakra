@@ -131,6 +131,12 @@ function loadCore() {
     'coreSiasEvolutionRecord',
     'coreSiasEvolutionSummary',
     'coreSiasEvolutionStrategyContext',
+    'coreNormalizeSiasCollective',
+    'coreSiasCollectiveTeams',
+    'coreSiasCollectivePatterns',
+    'coreSiasCollectiveInvariant',
+    'coreSiasCollectiveSummary',
+    'coreSiasCollectiveContext',
     'extractDelegationPlan',
     'safeTestSelector',
     'extractTestSpec',
@@ -1464,4 +1470,101 @@ test('SIAS v6 injects only allowlisted operational strategy guidance and renders
   assert.match(html, /id="coreSiasEvolutionList"/);
   assert.match(html, /coreSiasEvolutionSummary\(S\.core\)/);
   assert.match(html, /SIAS v6/);
+});
+
+
+test('SIAS v7 normalizes collective intelligence policy to fixed bounded limits', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { collective: {
+    version: 900, enabled: false, minSamples: 1, minProjects: 99,
+    minSuccessRate: 1, maxPatterns: 999,
+  } } });
+
+  assert.equal(state.sias.collective.version, 7);
+  assert.equal(state.sias.collective.enabled, false);
+  assert.equal(state.sias.collective.minSamples, 3);
+  assert.equal(state.sias.collective.minProjects, 2);
+  assert.equal(state.sias.collective.minSuccessRate, 70);
+  assert.equal(state.sias.collective.maxPatterns, 12);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+  const imported = core.coreNormalizeSiasCollective({
+    version: 1, enabled: true, minSamples: 100, minProjects: 0,
+    minSuccessRate: 0, maxPatterns: 1000,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(imported)), {
+    version: 7, enabled: true, minSamples: 3, minProjects: 2,
+    minSuccessRate: 70, maxPatterns: 12,
+  });
+});
+
+test('SIAS v7 discovers bounded emergent teams only from cross-agent dependency edges', () => {
+  const core = loadCore();
+  const plan = core.coreValidateDelegationPlan([
+    { id: 'build-core', agent: 'builder', task: 'Implement the validated core changes.' },
+    { id: 'test-core', agent: 'tester', task: 'Verify the implemented core changes.', dependsOn: ['build-core'] },
+    { id: 'review-core', agent: 'guardian', task: 'Review safety and permission boundaries.', dependsOn: ['test-core'] },
+    { id: 'ship-core', agent: 'release', task: 'Prepare the approved release package.', dependsOn: ['review-core'] },
+    { id: 'independent-test', agent: 'tester', task: 'Check an unrelated isolated regression.' },
+  ]);
+  const original = JSON.stringify(plan);
+  const teams = core.coreSiasCollectiveTeams(plan);
+
+  assert.equal(teams.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(teams[0].agents)), ['builder', 'tester', 'guardian', 'release']);
+  assert.deepEqual(JSON.parse(JSON.stringify(teams[0].taskIds)), ['build-core', 'test-core', 'review-core', 'ship-core']);
+  assert.equal(teams[0].handoffs.length, 3);
+  assert.equal(teams[0].handoffs[0].from, 'builder');
+  assert.equal(teams[0].handoffs[0].to, 'tester');
+  assert.equal(JSON.stringify(plan), original);
+  assert.deepEqual(core.coreSiasCollectiveTeams([
+    { id: 'bad id', agent: 'builder', dependsOn: [] },
+    { id: 'test', agent: 'tester', dependsOn: ['bad id'] },
+  ]), []);
+});
+
+test('SIAS v7 promotes collective patterns only after multi-project quality evidence', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ sias: { collective: { enabled: true }, collaborationMetrics: {
+    'builder>tester': { samples: 3, successes: 3, projectKeys: ['11111111', '22222222'] },
+    'tester>guardian': { samples: 2, successes: 2, projectKeys: ['11111111', '22222222'] },
+    'guardian>release': { samples: 4, successes: 2, projectKeys: ['11111111', '22222222'] },
+  } } });
+  const patterns = core.coreSiasCollectivePatterns(state);
+
+  assert.equal(patterns.length, 1);
+  assert.equal(patterns[0].id, 'builder>tester');
+  assert.equal(patterns[0].successRate, 100);
+  assert.equal(patterns[0].samples, 3);
+  const context = core.coreSiasCollectiveContext(state, 'builder');
+  assert.match(context, /builder.*tester/);
+  assert.doesNotMatch(context, /guardian.*release/);
+  assert.equal(core.coreSiasCollectiveInvariant(state), true);
+});
+
+test('SIAS v7 freezes team snapshots to validated mission graphs and fails closed on tampering', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({});
+  const run = core.coreCreateMissionRun(state, 'Coordinate collective delivery', 'project-v7-team', 3000);
+  const plan = [
+    { id: 'build-v7', agent: 'builder', task: 'Implement the approved collective layer.' },
+    { id: 'test-v7', agent: 'tester', task: 'Verify the collective layer behavior.', dependsOn: ['build-v7'] },
+  ];
+  assert.ok(core.coreSetDelegationPlan(state, run.id, plan, 3100));
+  assert.equal(run.collaborationTeams.length, 1);
+  assert.equal(core.coreSiasCollectiveInvariant(state), true);
+  assert.equal(core.coreSiasSafetyInvariant(state), true);
+
+  run.collaborationTeams[0].agents.push('architect');
+  assert.equal(core.coreSiasCollectiveInvariant(state), false);
+  assert.equal(core.coreSiasSafetyInvariant(state), false);
+  const repaired = core.coreNormalizeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(repaired.missionRuns[0].collaborationTeams.length, 1);
+  assert.equal(core.coreSiasSafetyInvariant(repaired), true);
+});
+
+test('SIAS v7 integrates collective context and a text-safe collaboration dashboard', () => {
+  assert.match(html, /id="coreSiasCollectiveList"/);
+  assert.match(html, /coreSiasCollectiveSummary\(S\.core/);
+  assert.match(html, /coreSiasCollectiveContext\(S\.core,key,S\.core\?\.activeRunId\)/);
+  assert.match(html, /SIAS v7/);
 });
