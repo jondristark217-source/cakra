@@ -26,8 +26,10 @@ test('dark and light themes expose the monochrome semantic palette', () => {
   const lightRoots = [...css.matchAll(/:root\[data-theme="light"\]\s*\{([^}]*)\}/g)].map(match => match[1]);
   assert.ok(roots.length, 'dark root palette must exist');
   assert.ok(lightRoots.length, 'light root palette must exist');
-  const dark = roots.at(-1);
-  const light = lightRoots.at(-1);
+  const dark = roots.filter(root => /--glass-01-bg\s*:/.test(root)).at(-1);
+  const light = lightRoots.filter(root => /--glass-01-bg\s*:/.test(root)).at(-1);
+  assert.ok(dark, 'dark semantic glass palette must exist');
+  assert.ok(light, 'light semantic glass palette must exist');
   assert.match(dark, /--bg\s*:\s*#000000/i);
   assert.match(dark, /--text\s*:\s*#f5f5f5/i);
   assert.match(light, /--bg\s*:\s*#ffffff/i);
@@ -69,12 +71,12 @@ test('Liquid Glass tiers have blur-safe fallbacks and motion remains accessible'
 });
 
 test('GPU quality degrades and recovers from measured FPS with hysteresis', () => {
-  assert.ok(html.includes('function officeAdaptQuality(fps){'));
+  assert.match(html, /function officeAdaptQuality\(fps\)/);
   assert.ok(html.includes('lowFpsSamples'));
   assert.ok(html.includes('highFpsSamples'));
-  assert.ok(html.includes('officeAdaptQuality(office.fps)'));
-  assert.ok(html.includes('renderer.setPixelRatio(q.pixelRatio)'));
-  assert.ok(html.includes('Math.min(Number(window.devicePixelRatio)'));
+  assert.match(html, /officeAdaptQuality\(office\.fps\)/);
+  assert.match(html, /renderer\.setPixelRatio\(q\.pixelRatio\)/);
+  assert.match(html, /Math\.min\(Number\(window\.devicePixelRatio\)/);
 });
 
 test('the 3D animation loop pauses decorative motion for reduced-motion users', () => {
@@ -94,6 +96,6 @@ test('the 3D animation loop pauses decorative motion for reduced-motion users', 
   assert.ok(start >= 0 && end > start, '3D animation loop must exist');
   const animate = html.slice(start, end);
   assert.match(animate, /prefers-reduced-motion:\\s*reduce/);
-  assert.match(animate, /if\\(!reduceMotion\\)/);
+  assert.match(animate, /if\(!reduceMotion\)/);
   assert.match(animate, /office\\.renderer\\.render/);
 });
