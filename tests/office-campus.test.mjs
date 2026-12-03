@@ -208,9 +208,9 @@ test('starts the 3D loader without waiting for a foreground animation frame', ()
   const start = html.indexOf('function officeInit(){');
   const end = html.indexOf('\nfunction officeBuild(', start);
   assert.ok(start >= 0 && end > start, 'officeInit must exist');
+  let loadedSources = null;
   const context = {
     office: { started: false, loading: false },
-    loadedSources: null,
     officeObserveStage() {},
     $: id => id === 'officeLoading' ? { textContent: '', classList: { remove() {} } } : {},
     document: { createElement: () => ({}) },
@@ -222,5 +222,5 @@ test('starts the 3D loader without waiting for a foreground animation frame', ()
   vm.runInNewContext(html.slice(start, end) + ';globalThis.initialize = officeInit;', context);
   context.initialize();
   assert.equal(context.office.loading, true);
-  assert.equal(context.loadedSources.length, 3, 'all fallback CDN sources should be available immediately');
+  assert.equal(loadedSources.length, 3, 'all fallback CDN sources should be available immediately');
 });
