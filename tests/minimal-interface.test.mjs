@@ -169,7 +169,7 @@ test('project IDs inherited from Object.prototype cannot become the active proje
 test('memory fallbacks shadow stale browser storage after failed writes and removals', () => {
   const names = ['storeGet', 'storeSet', 'storeRemove', 'sessionGet', 'sessionSet', 'sessionRemove'];
   const helpers = names.map(name => {
-    const match = html.match(new RegExp(String.raw\`function \${name}\\([^)]*\\)\\{[^\\n]*\\}\`));
+    const match = html.match(new RegExp('function ' + name + '\\([^)]*\\)\\{[^\\n]*\\}'));
     assert.ok(match, name + ' must exist');
     return match[0];
   });
