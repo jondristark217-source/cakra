@@ -199,7 +199,7 @@ test('wires the Core into autonomous missions, direct agent sessions, and tool p
 });
 
 test('checks syntax of the full inline Cakra application script', () => {
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   assert.equal(scripts.length, 1, 'the standalone application should have one inline script');
   assert.doesNotThrow(
     () => new vm.Script(scripts[0][1], { filename: 'index.html:inline-script' }),
