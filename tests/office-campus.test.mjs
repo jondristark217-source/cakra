@@ -210,16 +210,17 @@ test('starts the 3D loader without waiting for a foreground animation frame', ()
   assert.ok(start >= 0 && end > start, 'officeInit must exist');
   const context = {
     office: { started: false, loading: false },
+    loadedSources: null,
     officeObserveStage() {},
     $: id => id === 'officeLoading' ? { textContent: '', classList: { remove() {} } } : {},
     document: { createElement: () => ({}) },
     officeHasWebGL: () => true,
     officeFallbackBuild() {},
-    officeLoadThree(sources) { this.loaded = sources; },
+    officeLoadThree(sources) { loadedSources = sources; },
     requestAnimationFrame() { assert.fail('3D loader must not wait for requestAnimationFrame'); }
   };
   vm.runInNewContext(html.slice(start, end) + ';globalThis.initialize = officeInit;', context);
   context.initialize();
   assert.equal(context.office.loading, true);
-  assert.equal(context.loaded.length, 3, 'all fallback CDN sources should be available immediately');
+  assert.equal(context.loadedSources.length, 3, 'all fallback CDN sources should be available immediately');
 });
