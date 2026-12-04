@@ -1755,7 +1755,7 @@ function coreRecordMissionOutcome(state,runId,now=Date.now()){
  }
  coreSiasEvolutionRecord(state,run,scores,record.at);
  state.sias.learningHistory.push(record);
- state.sias.learningHistory=state.sias.learningHistory.slice(-40);
+ state.sias.learningHistory=state.sias.learningHistory.slice(-200);
  run.siasRecordedAt=record.at;
  state.updatedAt=record.at;
  return record;

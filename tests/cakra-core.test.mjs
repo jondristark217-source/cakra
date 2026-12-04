@@ -534,7 +534,7 @@ test('SIAS normalization defaults to bounded mode and bounds imported learning h
     sias: {
       mode: 'unbounded',
       minSamples: 0,
-      learningHistory: Array.from({ length: 60 }, (_, index) => ({
+      learningHistory: Array.from({ length: 250 }, (_, index) => ({
         runId: 'run-' + index, status: 'completed', at: index,
         agentScores: { builder: 999, guardian: -4 },
       })),
@@ -542,9 +542,28 @@ test('SIAS normalization defaults to bounded mode and bounds imported learning h
   });
   assert.equal(state.sias.mode, 'bounded');
   assert.equal(state.sias.minSamples, 5);
-  assert.equal(state.sias.learningHistory.length, 40);
-  assert.equal(state.sias.learningHistory[39].agentScores.builder, 100);
-  assert.equal(state.sias.learningHistory[39].agentScores.guardian, 0);
+  assert.equal(state.sias.learningHistory.length, 200);
+  assert.equal(state.sias.learningHistory[199].agentScores.builder, 100);
+  assert.equal(state.sias.learningHistory[199].agentScores.guardian, 0);
+});
+
+test('SIAS mission outcome recording keeps a bounded 200-record evidence journal', () => {
+  const core = loadCore();
+  const history = Array.from({ length: 199 }, (_, index) => ({
+    runId: 'prior-' + index, status: 'completed', at: index + 1,
+    agentScores: {}, handoffs: {}
+  }));
+  const state = core.coreNormalizeState({ sias: { learningHistory: history } });
+  const run = core.coreCreateMissionRun(state, 'Record one more verified mission', 'project-journal', 500);
+  const builder = run.stages.find(stage => stage.id === 'builder');
+  builder.status = 'completed';
+  builder.attempts = 1;
+  run.status = 'completed';
+
+  const outcome = core.coreRecordMissionOutcome(state, run.id, 600);
+  assert.ok(outcome);
+  assert.equal(state.sias.learningHistory.length, 200);
+  assert.equal(state.sias.learningHistory[199].runId, run.id);
 });
 
 test('mission outcomes update evidence-based agent metrics once and ignore unverified pending tasks', () => {
