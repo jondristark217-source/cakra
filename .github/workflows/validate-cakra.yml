@@ -30,6 +30,9 @@ jobs:
       - name: Test minimal interface and progressive disclosure
         run: node --test tests/minimal-interface.test.mjs
 
+      - name: Test QELVAN brand identity and legacy compatibility
+        run: node --test tests/brand-identity.test.mjs
+
       - name: Test monochrome spatial glass design-system requirements
         run: node --test tests/monochrome-theme.test.mjs
 
