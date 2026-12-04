@@ -83,6 +83,7 @@ function primeRuntimeEvidence(state) {
 function loadCore() {
   const names = [
     'coreCleanText',
+    'coreSiasQualitySnapshot',
     'coreSafeMemoryText',
     'coreNormalizeState',
     'coreAddSharedMemory',
@@ -1860,3 +1861,43 @@ test('SIAS v8 prompt and minimal dashboard expose advisory assessments through s
   assert.match(html, /deliberationList/);
   assert.match(html, /deliberationItem\.textContent/);
 });
+
+test('SIAS evidence normalization preserves malformed records for integrity accounting', () => {
+  const core = loadCore();
+  const history = [
+    { runId: 'valid-1', status: 'completed', at: 100 },
+    { runId: 'missing-status', at: 200 },
+    { runId: 'unknown-status', status: 'success', at: 300 },
+    { runId: 'string-timestamp', status: 'completed', at: '400' },
+    { runId: 'x'.repeat(101), status: 'completed', at: 500 },
+    null,
+    'not-a-record',
+  ];
+  const normalized = core.coreNormalizeState({ sias: { learningHistory: history } });
+  const snapshot = core.coreSiasQualitySnapshot(normalized);
+
+  assert.equal(snapshot.evidenceIntegrity.sourceCount, 7);
+  assert.equal(snapshot.evidenceIntegrity.validCount, 1);
+  assert.equal(snapshot.evidenceIntegrity.invalidCount, 6);
+  assert.equal(snapshot.sampleCount, 1);
+  assert.equal(snapshot.completedCount, 1);
+  assert.equal(snapshot.missionSuccessRate, 100);
+});
+
+test('SIAS evidence normalization retains records beyond the analysis window for explicit truncation counts', () => {
+  const core = loadCore();
+  const history = Array.from({ length: 45 }, (_, index) => ({
+    runId: 'mission-' + (index + 1),
+    status: 'completed',
+    at: index + 1,
+  }));
+  const normalized = core.coreNormalizeState({ sias: { learningHistory: history } });
+  const snapshot = core.coreSiasQualitySnapshot(normalized);
+
+  assert.equal(snapshot.evidenceIntegrity.sourceCount, 45);
+  assert.equal(snapshot.evidenceIntegrity.validCount, 45);
+  assert.equal(snapshot.evidenceIntegrity.analyzedCount, 40);
+  assert.equal(snapshot.evidenceIntegrity.truncatedCount, 5);
+  assert.equal(snapshot.sampleCount, 40);
+});
+
