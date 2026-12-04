@@ -259,11 +259,11 @@ test('high-impact tool approval is target-specific, one-time, and required befor
   assert.equal(replay.allowed, false);
 });
 
-test('Cakra Core is wired into orchestration, every agent prompt, and the workbench controls', () => {
+test('QELVAN Core is wired into orchestration, every agent prompt, and the workbench controls', () => {
   assert.match(html, /function coreRecordEvent\(/);
   assert.match(html, /function coreSetMissionStatus\(/);
   assert.match(html, /coreAuthorizeTool\(/);
-  assert.match(html, /MEMORI BERSAMA CAKRA CORE/);
+  assert.match(html, /MEMORI BERSAMA QELVAN CORE/);
   assert.match(html, /INGAT-BERSAMA\s*:/);
   assert.match(html, /id="coreOverview"/);
   assert.match(html, /id="coreSharedMemoryAdd"/);

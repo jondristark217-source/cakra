@@ -13,7 +13,7 @@ test('renders a named Living Campus HUD with accessible zone controls', () => {
   assert.match(html, /data-office-focus="video"/);
   assert.match(html, /data-office-focus="goal"/);
   assert.match(html, /data-office-focus="lab"/);
-  assert.match(html, /aria-label="Jelajahi kampus Cakra"/);
+  assert.match(html, /aria-label="Jelajahi kampus QELVAN"/);
 });
 
 test('keeps all six primary agents and gives each an on-campus station', () => {
@@ -29,7 +29,7 @@ test('builds a central campus core, agent hubs, and a visible surrounding studio
   assert.match(html, /function officeBuildCampusCore\(/);
   assert.match(html, /function officeBuildAgentHubs\(/);
   assert.match(html, /function officeBuildStudioCampus\(/);
-  assert.match(html, /CAKRA · LIVING CAMPUS/);
+  assert.match(html, /QELVAN · LIVING CAMPUS/);
 });
 
 test('supports focus targets for the campus, all six agents, and four studio districts', () => {
