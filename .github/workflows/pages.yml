@@ -1,5 +1,5 @@
-name: Deploy Cakra to GitHub Pages
-run-name: Deploy Cakra Pages · ${{ github.sha }}
+name: Deploy QELVAN to GitHub Pages
+run-name: Deploy QELVAN Pages · ${{ github.sha }}
 
 on:
   push:
