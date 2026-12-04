@@ -1,10 +1,10 @@
-# Cakra Engineering Principles
+# QELVAN Engineering Principles
 
-Cakra's operating philosophy for product decisions, software design, and autonomous development. It applies useful high-ambition engineering ideas without treating any individual as an infallible template.
+QELVAN's operating philosophy for product decisions, software design, and autonomous development. It applies useful high-ambition engineering ideas without treating any individual as an infallible template. It is subordinate to the QELVAN Constitution in `docs/qelvan-constitution.md`.
 
 ## Mission
 
-Build a useful, dependable, understandable autonomous development workspace. Progress is measured by problems Cakra reliably solves—not by agent count, feature count, model count, files, or lines of code.
+Build a useful, dependable, understandable autonomous development workspace. Progress is measured by problems QELVAN reliably solves—not by agent count, feature count, model count, files, or lines of code.
 
 ## Principles
 
