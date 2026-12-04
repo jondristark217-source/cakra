@@ -1,10 +1,11 @@
-name: Deploy QELVAN to GitHub Pages
-run-name: Deploy QELVAN Pages · ${{ github.sha }}
+name: Deploy QELVAN after successful validation
+run-name: Deploy QELVAN Pages · ${{ github.event.workflow_run.head_sha }}
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Validate QELVAN"]
+    types: [completed]
     branches: ["main"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,13 +18,16 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout validated commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact

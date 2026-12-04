@@ -83,6 +83,7 @@ function primeRuntimeEvidence(state) {
 function loadCore() {
   const names = [
     'coreCleanText',
+    'isImportSizeAllowed',
     'coreSiasQualitySnapshot',
     'coreSafeMemoryText',
     'coreNormalizeState',
@@ -1920,3 +1921,36 @@ test('SIAS evidence normalization retains records beyond the analysis window for
   assert.equal(snapshot.sampleCount, 40);
 });
 
+
+test('imported and persisted approvals are never restored as live approvals', () => {
+  const core = loadCore();
+  const state = core.coreNormalizeState({ approvals: [
+    { id: 'pending-import', action: 'deploy', status: 'pending', fingerprint: 'pending' },
+    { id: 'approved-import', action: 'deploy', status: 'approved', fingerprint: 'approved' },
+    { id: 'rejected-history', action: 'deploy', status: 'rejected', fingerprint: 'rejected' },
+    { id: 'used-history', action: 'deploy', status: 'used', fingerprint: 'used' },
+  ] });
+  assert.equal(state.approvals.find(item => item.id === 'pending-import').status, 'expired');
+  assert.equal(state.approvals.find(item => item.id === 'approved-import').status, 'expired');
+  assert.equal(state.approvals.find(item => item.id === 'rejected-history').status, 'rejected');
+  assert.equal(state.approvals.find(item => item.id === 'used-history').status, 'used');
+});
+
+test('terminal delete, move, and copy operations require human approval', () => {
+  const core = loadCore();
+  for (const code of ['rm report.txt', 'rm -f report.txt', 'mv draft.txt final.txt', 'cp source.txt destination.txt']) {
+    const decision = core.coreClassifyAction('terminal', { code });
+    assert.equal(decision.requiresApproval, true, code);
+  }
+  assert.equal(core.coreClassifyAction('terminal', { code: 'ls -la' }).requiresApproval, false);
+});
+
+test('imports reject oversized files before reading their contents', () => {
+  const core = loadCore();
+  assert.equal(core.isImportSizeAllowed(10 * 1024 * 1024), true);
+  assert.equal(core.isImportSizeAllowed(10 * 1024 * 1024 + 1), false);
+  assert.equal(core.isImportSizeAllowed(Infinity), false);
+  const guard = html.indexOf('if(!isImportSizeAllowed(file.size))');
+  const read = html.indexOf('await file.text()', html.indexOf('async function importFile'));
+  assert.ok(guard >= 0 && read > guard, 'file size must be checked before contents are read');
+});

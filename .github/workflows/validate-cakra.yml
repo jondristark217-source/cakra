@@ -374,5 +374,8 @@ jobs:
           console.log('Mission panel layout regression check passed');
           NODE
 
+      - name: Test deployment waits for successful validation
+        run: node --test tests/deployment-gate.test.mjs
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
