@@ -8,7 +8,7 @@ Make the existing read-only quality snapshot trustworthy when mission history is
 
 A record is eligible only when it is an object with a terminal status (`completed`, `attention`, or `failed`), a non-empty string `runId` of at most 100 characters after trimming, and a finite positive numeric `at` timestamp.
 
-Each `runId` contributes once. When duplicates exist, keep the record with the newest timestamp; when timestamps tie, keep the last occurrence. Sort unique records chronologically by timestamp, preserving source order for timestamp ties. Calculate mission rates and five-mission trends from the latest 40 unique records.
+Each `runId` contributes once. When duplicates exist, keep the record with the newest timestamp; when timestamps tie, keep the last occurrence. Sort unique records chronologically by timestamp, preserving source order for timestamp ties. Calculate mission rates and five-mission trends from the latest 40 unique records. The persisted runtime recorder keeps its normal 40-record rolling window; normalization preserves up to the latest 200 candidate entries from imported backups so the quality snapshot can report its analysis truncation rather than silently hiding it.
 
 The snapshot exposes `sourceCount`, `validCount`, `duplicateCount`, `invalidCount`, `truncatedCount`, and `analyzedCount` so operators can see how much input was accepted, rejected, or excluded by the analysis cap.
 
@@ -28,6 +28,7 @@ When malformed or duplicate evidence is found, add a deterministic recommendatio
 - Out-of-order records produce chronological trends.
 - Duplicate `runId` values count once, retaining the latest timestamped outcome.
 - Missing IDs, invalid timestamps, invalid objects, and non-terminal statuses are excluded.
+- Normalization preserves bounded invalid placeholders instead of converting unknown statuses to `attention` or silently dropping malformed entries, so integrity counters can identify rejected evidence.
 - The 40-unique-record analysis cap is applied after validation and deduplication.
 - Evidence-integrity counters are accurate and deterministic.
 - Guarded, disabled, and existing quality behavior remains unchanged.

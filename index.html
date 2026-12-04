@@ -986,11 +986,13 @@ function coreNormalizeState(raw){
   agentMetrics[agent]={samples:Math.max(0,Math.min(10000,Number(metric.samples)||0)),averageScore:Math.max(0,Math.min(100,Number(metric.averageScore)||0)),successes:Math.max(0,Math.min(10000,Number(metric.successes)||0)),failures:Math.max(0,Math.min(10000,Number(metric.failures)||0)),updatedAt:Number(metric.updatedAt)||0};
  });
  const collaborationRoles=['builder','tester','guardian','release'];
- const learningHistory=(Array.isArray(savedSias.learningHistory)?savedSias.learningHistory:[]).filter(item=>item&&typeof item==='object').map(item=>{
-  const scores={};siasAgents.forEach(agent=>{if(Number.isFinite(Number(item.agentScores&&item.agentScores[agent])))scores[agent]=Math.max(0,Math.min(100,Number(item.agentScores[agent])))});
-  const handoffs={};collaborationRoles.forEach(sourceAgent=>collaborationRoles.forEach(targetAgent=>{const key=sourceAgent+'>'+targetAgent;const outcome=item.handoffs&&item.handoffs[key];if(sourceAgent!==targetAgent&&['success','failure'].includes(outcome))handoffs[key]=outcome}));
-  return {runId:coreCleanText(item.runId,100),status:runStatuses.includes(item.status)?item.status:'attention',at:Number(item.at)||0,agentScores:scores,handoffs};
- }).filter(item=>item.runId).slice(-40);
+ // Keep a bounded audit window intact; the quality snapshot validates and analyzes the latest 40 unique records.
+ const learningHistory=(Array.isArray(savedSias.learningHistory)?savedSias.learningHistory:[]).slice(-200).map(item=>{
+  const record=item&&typeof item==='object'&&!Array.isArray(item)?item:{};
+  const scores={};siasAgents.forEach(agent=>{if(Number.isFinite(Number(record.agentScores&&record.agentScores[agent])))scores[agent]=Math.max(0,Math.min(100,Number(record.agentScores[agent])))});
+  const handoffs={};collaborationRoles.forEach(sourceAgent=>collaborationRoles.forEach(targetAgent=>{const key=sourceAgent+'>'+targetAgent;const outcome=record.handoffs&&record.handoffs[key];if(sourceAgent!==targetAgent&&['success','failure'].includes(outcome))handoffs[key]=outcome}));
+  return {runId:typeof record.runId==='string'?record.runId.trim().slice(0,101):'',status:typeof record.status==='string'?record.status.trim().slice(0,33):'',at:typeof record.at==='number'?record.at:0,agentScores:scores,handoffs};
+ });
  const collaborationMetrics={};collaborationRoles.forEach(sourceAgent=>collaborationRoles.forEach(targetAgent=>{
   if(sourceAgent===targetAgent)return;const key=sourceAgent+'>'+targetAgent;const metric=savedSias.collaborationMetrics&&savedSias.collaborationMetrics[key];if(!metric||typeof metric!=='object')return;
   const samples=Math.max(0,Math.min(10000,Number(metric.samples)||0));const successes=Math.max(0,Math.min(samples,Number(metric.successes)||0));
