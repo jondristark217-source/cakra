@@ -183,7 +183,7 @@ test('normalizes shared memory, approval records, and event history safely', () 
   assert.equal(state.activeMission, 'Improve Cakra');
   assert.equal(state.sharedMemory.length, 1);
   assert.equal(state.sharedMemory[0].text, 'Keep provider credentials server-side');
-  assert.equal(state.approvals[0].status, 'pending');
+  assert.equal(state.approvals[0].status, 'expired');
   assert.equal(state.events[0].message, 'Mission accepted');
 });
 

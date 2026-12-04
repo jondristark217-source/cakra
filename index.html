@@ -950,7 +950,7 @@ function coreNormalizeState(raw){
   id:coreCleanText(item.id,80),action:coreCleanText(item.action,80),agent:coreCleanText(item.agent,40)||'Core',
   target:coreCleanText(item.target,240)||'Target tidak disebutkan',risk:item.risk==='critical'?'critical':'high',
   reason:coreCleanText(item.reason,240),fingerprint:coreCleanText(item.fingerprint,1600),
-  status:['pending','approved','rejected','used','expired'].includes(item.status)?item.status:'pending',
+  status:['rejected','used','expired'].includes(item.status)?item.status:'expired',
   createdAt:Number(item.createdAt)||Date.now(),expiresAt:Number(item.expiresAt)||Date.now()+600000,resolvedAt:Number(item.resolvedAt)||0
  })).filter(item=>item.id&&item.action&&item.fingerprint).slice(-40);
  const events=(Array.isArray(source.events)?source.events:[]).filter(item=>item&&typeof item==='object').map(item=>({
@@ -2109,8 +2109,10 @@ function coreClassifyAction(action,args={}){
  const context=[args.operation,args.target,args.environment,args.destination,args.scope,args.repository,args.branch,args.provider].map(value=>String(value||'')).join(' ').toLowerCase();
  const command=name==='terminal'?String(args.code||'').toLowerCase():'';
  const destructive=/delete|remove|drop|truncate|destroy|wipe|erase|revoke|purge/.test(name);
- const dangerousCommand=/rm\s+-rf|git\s+clean\s+-fd|drop\s+database|truncate\s+table|delete\s+from|format\s+[a-z]:/i.test(command);
- if(destructive||dangerousCommand)return {requiresApproval:true,risk:'critical',reason:'Operasi dapat menghapus atau merusak data yang tidak mudah dipulihkan.'};
+ const destructiveCommand=/(?:^|[;&|\n]\s*)(?:rm|rmdir|unlink|shred|wipe|del|erase)\b/i.test(command);
+ const replacingCommand=/(?:^|[;&|\n]\s*)(?:mv|cp)\b/i.test(command);
+ if(destructive||destructiveCommand)return {requiresApproval:true,risk:'critical',reason:'Operasi dapat menghapus atau merusak data yang tidak mudah dipulihkan.'};
+ if(replacingCommand)return {requiresApproval:true,risk:'high',reason:'Operasi dapat memindahkan atau menimpa berkas proyek yang sudah ada.'};
  const external=/deploy|publish|release|merge|push|send|payment|transfer|migrate|migration|schema|permission|invite|grant/.test(name);
  const externalCommand=/git\s+push|gh\s+pr\s+merge|curl\s+|wget\s+/i.test(command);
  if(external||externalCommand||/production|prod\b/.test(context))return {requiresApproval:true,risk:'high',reason:'Operasi memengaruhi layanan, repository, akun, atau lingkungan di luar workspace lokal.'};
@@ -2522,7 +2524,9 @@ function isCakraBackup(raw){
   project.files&&typeof project.files==='object'&&!Array.isArray(project.files)
  );
 }
-async function importFile(file){if(!file)return;const text=await file.text();if(file.name.toLowerCase().endsWith('.json')){try{const raw=JSON.parse(text);if(!isCakraBackup(raw))throw new Error('Bukan backup QELVAN yang valid.');const incoming=normalizeState(raw);S=incoming;normalizeCakraData();S.st=normalizeStudioState(S.st);renderStudio();renderProjectControls();activeFile='index.html';renderTabs();loadEditor();persist();reloadPreview();toast('Backup berhasil diimpor.','success');return}catch(e){toast('JSON tidak valid atau bukan backup QELVAN.','error');return}}const [name,content]=normalizeImportedFile(file.name,text);if(current().files[name]!==undefined){current().meta.undo=Array.isArray(current().meta.undo)?current().meta.undo:[];current().meta.undo.push({file:name,content:current().files[name]});}current().files[name]=content;current().meta.lastTest=null;current().meta.lastScan=null;activeFile=name;renderTabs();loadEditor();persist();reloadPreview();toast('Berkas '+name+' diimpor ke proyek aktif.','success')}
+
+function isImportSizeAllowed(size){const bytes=Number(size);return Number.isFinite(bytes)&&bytes>=0&&bytes<=10*1024*1024;}
+async function importFile(file){if(!file)return;if(!isImportSizeAllowed(file.size)){toast('Ukuran berkas melebihi batas impor 10 MiB.','error');return}const text=await file.text();if(file.name.toLowerCase().endsWith('.json')){try{const raw=JSON.parse(text);if(!isCakraBackup(raw))throw new Error('Bukan backup QELVAN yang valid.');const incoming=normalizeState(raw);S=incoming;normalizeCakraData();S.core=coreNormalizeState(S.core);S.st=normalizeStudioState(S.st);renderStudio();renderProjectControls();activeFile='index.html';renderTabs();loadEditor();persist();reloadPreview();toast('Backup berhasil diimpor.','success');return}catch(e){toast('JSON tidak valid atau bukan backup QELVAN.','error');return}}const [name,content]=normalizeImportedFile(file.name,text);if(current().files[name]!==undefined){current().meta.undo=Array.isArray(current().meta.undo)?current().meta.undo:[];current().meta.undo.push({file:name,content:current().files[name]});}current().files[name]=content;current().meta.lastTest=null;current().meta.lastScan=null;activeFile=name;renderTabs();loadEditor();persist();reloadPreview();toast('Berkas '+name+' diimpor ke proyek aktif.','success')}
 function checkBackupReminder(){const last=Number(storeGet('cakra:last-backup')||0);const busy=Object.values(S.projects).some(p=>(p.chat||[]).length>4);if(busy&&(!last||Date.now()-last>7*86400000))toast('Sudah lama belum backup. Ekspor backup dari menu Data.');}
 
 // ======================== TAHAP 2: PIPELINE MULTI-AGEN ========================
